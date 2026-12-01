@@ -8,6 +8,12 @@ struct Metrics
     double totalReturn{};      
     double cagr{};             
     double maxDrawdown{};      
+    double avgDrawdown{};      // the mean of the deepest point of each drawdown (a fraction, like maxDrawdown). A drawdown starts
+                               // when equity falls below its peak and ends when it is back at the peak, or at the last bar
+    double maxDrawdownDays{};  // the longest drawdown in calendar days, from the peak to the recovery or the last bar;
+                               // 0 if the result does not have one timestamp per equity value
+    double rSquared{};         // R^2 of a straight line fitted to equity against bar number: 1 = perfectly straight, rising
+                               // OR falling (check totalReturn for which); 0 for a flat curve or fewer than 2 bars
     double sharpe{};           
     double sortino{};          
     double mar{};             

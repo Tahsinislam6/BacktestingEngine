@@ -510,3 +510,11 @@ TEST(BacktesterTest, TheTradeStaysOpenAfterTheBarWhereItsStopWasMoved)
     ASSERT_EQ(r.openTrades.size(), 1u);
     EXPECT_DOUBLE_EQ(*r.openTrades[0].stopLoss, 99.0);
 }
+
+TEST(BacktesterTimestampTest, OnePerEquityPointFromTheBars)
+{
+    ScriptedStrategy s;
+    const BacktestResult r = runBacktest(makeSeries({flatBar(10, 100), flatBar(20, 101), flatBar(35, 102)}), s, kCash);
+
+    EXPECT_EQ(r.timestamps, (std::vector<std::int64_t>{10, 20, 35}));
+}

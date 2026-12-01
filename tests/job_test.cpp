@@ -271,6 +271,9 @@ TEST_F(JobTest, RunJobJsonReturnsTheResultDocument)
     EXPECT_NEAR(doc.at("metrics").at("totalReturn").get<double>(), 0.331, 1e-9);
     EXPECT_EQ(doc.at("trades").size(), 0u);
     EXPECT_EQ(doc.at("openTrades").size(), 1u);
+    for (const char* key : {"avgDrawdown", "maxDrawdownDays", "rSquared"})
+        EXPECT_TRUE(doc.at("metrics").contains(key)) << key;
+    EXPECT_GT(doc.at("metrics").at("rSquared").get<double>(), 0.9);   // the curve rises almost in a straight line
     EXPECT_DOUBLE_EQ(doc.at("openTrades")[0].at("quantity").get<double>(), 10.0);
 }
 

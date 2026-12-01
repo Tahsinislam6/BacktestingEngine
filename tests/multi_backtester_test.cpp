@@ -1293,3 +1293,12 @@ TEST(SwapBacktestTest, EachAssetUsesItsOwnRow)
     EXPECT_NEAR(r.closedTrades[0].trade.swap, 2 * night(1000, 1.2, 2.0), 1e-12);
     EXPECT_NEAR(r.closedTrades[1].trade.swap, 2 * night(10, 100.0, -3.0), 1e-12);
 }
+
+TEST(MultiBacktesterTimestampTest, OnePerEquityPointFromTheSnapshots)
+{
+    ScriptedMulti s;
+    const BacktestResult r = runMultiBacktest(
+        makeData(1, {snap(10, {flatBar(10, 100)}), snap(20, {std::nullopt}), snap(35, {flatBar(35, 102)})}), s, kCash);
+
+    EXPECT_EQ(r.timestamps, (std::vector<std::int64_t>{10, 20, 35}));
+}

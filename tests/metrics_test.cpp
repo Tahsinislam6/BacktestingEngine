@@ -101,6 +101,136 @@ TEST(MetricsDrawdownTest, EmptyCurveIsZero)
     EXPECT_DOUBLE_EQ(computeMetrics(curve({}), 100).maxDrawdown, 0.0);
 }
 
+// ---------- average drawdown ----------
+// A drawdown starts when equity falls below its peak and ends when it is back at that peak (or the data ends).
+// avgDrawdown is the mean of the deepest point of each one.
+
+TEST(MetricsAvgDrawdownTest, ZeroWhenEquityOnlyRises)
+{
+    EXPECT_DOUBLE_EQ(computeMetrics(curve({101, 102, 103}), 100).avgDrawdown, 0.0);
+}
+
+TEST(MetricsAvgDrawdownTest, MeanOfTheDeepestPointOfEachDrawdown)
+{
+    // drawdown 1: (120 - 108) / 120 = 0.10    drawdown 2: (130 - 104) / 130 = 0.20
+    EXPECT_NEAR(computeMetrics(curve({100, 120, 108, 130, 104}), 100).avgDrawdown, 0.15, 1e-12);
+}
+
+TEST(MetricsAvgDrawdownTest, ALongDrawdownCountsOnceAtItsDeepestPoint)
+{
+    // one drawdown from 100: 90, 80, 95, then recovered. Then one of 0.10 from 100.
+    EXPECT_NEAR(computeMetrics(curve({90, 80, 95, 100, 90}), 100).avgDrawdown, 0.15, 1e-12);
+}
+
+TEST(MetricsAvgDrawdownTest, ReturningExactlyToThePeakEndsTheDrawdown)
+{
+    // 0.10, back to 100, 0.30
+    EXPECT_NEAR(computeMetrics(curve({90, 100, 70}), 100).avgDrawdown, 0.20, 1e-12);
+}
+
+TEST(MetricsAvgDrawdownTest, EmptyCurveIsZero)
+{
+    EXPECT_DOUBLE_EQ(computeMetrics(curve({}), 100).avgDrawdown, 0.0);
+}
+
+// ---------- max drawdown days ----------
+// The longest time from a peak until equity is back at it (or until the last bar), in calendar days.
+
+namespace
+{
+// `days[i]` is the day number of equity point i.
+BacktestResult dated(std::vector<double> equity, std::vector<std::int64_t> days)
+{
+    BacktestResult r = curve(std::move(equity));
+    for (std::int64_t d : days)
+        r.timestamps.push_back(d * kTimestampUnitsPerDay);
+    return r;
+}
+}
+
+TEST(MetricsDrawdownDaysTest, ZeroWhenEquityOnlyRises)
+{
+    EXPECT_DOUBLE_EQ(computeMetrics(dated({101, 102, 103}, {0, 1, 2}), 100).maxDrawdownDays, 0.0);
+}
+
+TEST(MetricsDrawdownDaysTest, RunsFromThePeakToTheRecovery)
+{
+    // peak on day 1, back above it on day 10
+    EXPECT_DOUBLE_EQ(computeMetrics(dated({100, 120, 110, 115, 121}, {0, 1, 2, 3, 10}), 100).maxDrawdownDays, 9.0);
+}
+
+TEST(MetricsDrawdownDaysTest, TheLongestOneWinsNotTheDeepest)
+{
+    // deep: day 0 to 2. shallow: day 2 to 22.
+    const BacktestResult r = dated({100, 50, 100, 99, 100}, {0, 1, 2, 12, 22});
+    EXPECT_DOUBLE_EQ(computeMetrics(r, 100).maxDrawdownDays, 20.0);
+}
+
+TEST(MetricsDrawdownDaysTest, ALaterShorterOneDoesNotReplaceIt)
+{
+    EXPECT_DOUBLE_EQ(computeMetrics(dated({90, 100, 90, 100}, {0, 20, 21, 22}), 100).maxDrawdownDays, 20.0);
+}
+
+TEST(MetricsDrawdownDaysTest, NeverRecoveringCountsToTheLastBar)
+{
+    EXPECT_DOUBLE_EQ(computeMetrics(dated({100, 90, 95}, {0, 5, 30}), 100).maxDrawdownDays, 30.0);
+}
+
+TEST(MetricsDrawdownDaysTest, AFallOnTheFirstBarIsCountedFromTheFirstBar)
+{
+    EXPECT_DOUBLE_EQ(computeMetrics(dated({90, 95}, {3, 7}), 100).maxDrawdownDays, 4.0);
+}
+
+TEST(MetricsDrawdownDaysTest, TimeSpentFlatAtThePeakIsNotDrawdown)
+{
+    // flat until day 50, so the drawdown starts there and ends on day 52
+    EXPECT_DOUBLE_EQ(computeMetrics(dated({100, 100, 90, 100}, {0, 50, 51, 52}), 100).maxDrawdownDays, 2.0);
+}
+
+TEST(MetricsDrawdownDaysTest, KeepsPartsOfADay)
+{
+    BacktestResult r = curve({100, 90, 100});
+    r.timestamps = {0, kTimestampUnitsPerDay / 4, kTimestampUnitsPerDay / 2};
+    EXPECT_DOUBLE_EQ(computeMetrics(r, 100).maxDrawdownDays, 0.5);
+}
+
+TEST(MetricsDrawdownDaysTest, ZeroWithoutOneTimestampPerEquityPoint)
+{
+    EXPECT_DOUBLE_EQ(computeMetrics(curve({100, 90}), 100).maxDrawdownDays, 0.0);
+    EXPECT_DOUBLE_EQ(computeMetrics(dated({100, 90, 80}, {0, 1}), 100).maxDrawdownDays, 0.0);
+}
+
+// ---------- R squared ----------
+// How closely the equity curve follows a straight line (equity against bar number): 1 = a perfect line, 0 = no line at all.
+
+TEST(MetricsRSquaredTest, AStraightRisingLineIsOne)
+{
+    EXPECT_NEAR(computeMetrics(curve({101, 102, 103, 104}), 100).rSquared, 1.0, 1e-12);
+}
+
+TEST(MetricsRSquaredTest, AStraightFallingLineIsAlsoOne)
+{
+    EXPECT_NEAR(computeMetrics(curve({99, 98, 97}), 100).rSquared, 1.0, 1e-12);
+}
+
+TEST(MetricsRSquaredTest, HandComputedExample)
+{
+    // x = 0,1,2  y = 1,3,2: Sxy = 1, Sxx = 2, Syy = 2 => 1 / 4
+    EXPECT_NEAR(computeMetrics(curve({1, 3, 2}), 1).rSquared, 0.25, 1e-12);
+}
+
+TEST(MetricsRSquaredTest, StartingCashIsNotAPointOnTheLine)
+{
+    EXPECT_NEAR(computeMetrics(curve({201, 202, 203}), 100).rSquared, 1.0, 1e-12);
+}
+
+TEST(MetricsRSquaredTest, FlatOneBarAndEmptyCurvesAreZero)
+{
+    EXPECT_DOUBLE_EQ(computeMetrics(curve({100, 100, 100}), 100).rSquared, 0.0);
+    EXPECT_DOUBLE_EQ(computeMetrics(curve({110}), 100).rSquared, 0.0);
+    EXPECT_DOUBLE_EQ(computeMetrics(curve({}), 100).rSquared, 0.0);
+}
+
 // ---------- CAGR ----------
 
 TEST(MetricsCagrTest, OneYearOfBarsEqualsTotalReturn)

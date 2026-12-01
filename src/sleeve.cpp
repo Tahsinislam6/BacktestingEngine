@@ -127,6 +127,8 @@ SleeveResult runSleeves(const AlignedData& data, std::vector<Sleeve>& sleeves,
 
     SleeveResult out;
     out.combined.equityCurve.assign(data.snapshots.size(), 0.0);
+    for (const Snapshot& snapshot : data.snapshots)
+        out.combined.timestamps.push_back(snapshot.timestamp);
 
     for (std::size_t k = 0; k < sleeves.size(); ++k)
     {

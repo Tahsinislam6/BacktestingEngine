@@ -144,6 +144,7 @@ BacktestResult runMultiBacktest(const AlignedData& data, MultiStrategy& strategy
 
         // 4. Record equity using the marks.
         result.equityCurve.push_back(portfolio.equity());
+        result.timestamps.push_back(snapshot.timestamp);
     }
 
     result.closedTrades = portfolio.closedTrades();

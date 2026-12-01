@@ -116,6 +116,9 @@ json toJson(const Metrics& m)
     j["totalReturn"] = m.totalReturn;
     j["cagr"] = m.cagr;
     j["maxDrawdown"] = m.maxDrawdown;
+    j["avgDrawdown"] = m.avgDrawdown;
+    j["maxDrawdownDays"] = m.maxDrawdownDays;
+    j["rSquared"] = m.rSquared;
     j["sharpe"] = m.sharpe;
     j["sortino"] = m.sortino;
     j["mar"] = m.mar;

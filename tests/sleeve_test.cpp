@@ -746,3 +746,12 @@ TEST(SleeveMetrics, NoSnapshotsGivesZeroMetricsWithoutCrashing)
     EXPECT_EQ(m.combined.trades, 0);
     EXPECT_DOUBLE_EQ(m.combined.totalReturn, 0.0);
 }
+
+TEST(SleeveMetrics, TheCombinedCurveHasTheSnapshotTimestampsSoItsDrawdownDaysCount)
+{
+    const SleeveResult r = losingAndIdle();
+
+    ASSERT_EQ(r.combined.timestamps.size(), r.combined.equityCurve.size());
+    EXPECT_EQ(r.combined.timestamps, r.sleeves[0].result.timestamps);
+    EXPECT_GT(computeSleeveMetrics(r).combined.maxDrawdownDays, 0.0);
+}

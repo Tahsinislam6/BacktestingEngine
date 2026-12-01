@@ -53,6 +53,7 @@ BacktestResult runBacktest(const BarSeries& series, Strategy& strategy, double s
             fill(portfolio, order, bar);
 
         result.equityCurve.push_back(portfolio.equity(bar.close));
+        result.timestamps.push_back(bar.timestamp);
     }
 
     result.closedTrades = portfolio.closedTrades();

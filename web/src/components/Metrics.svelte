@@ -1,5 +1,5 @@
 <script>
-  import { pct, num, days } from '../lib/format.js';
+  import { pct, num, days, isNumber } from '../lib/format.js';
 
   let { metrics, finalEquity, cash } = $props();
 
@@ -8,6 +8,9 @@
     { label: 'Total return', text: pct(metrics.totalReturn), sign: metrics.totalReturn, help: 'Final equity compared with the starting cash' },
     { label: 'CAGR', text: pct(metrics.cagr), sign: metrics.cagr, help: 'Compound annual growth rate' },
     { label: 'Max drawdown', text: pct(metrics.maxDrawdown), sign: null, help: 'The largest fall from a peak of the equity' },
+    { label: 'Avg drawdown', text: pct(metrics.avgDrawdown), sign: null, help: 'The average of the deepest point of each fall from a peak' },
+    { label: 'Max drawdown days', text: isNumber(metrics.maxDrawdownDays) ? num(metrics.maxDrawdownDays, 0) + ' d' : '—', sign: null, help: 'The longest time from a peak until the equity was back at it (or until the data ends), in calendar days' },
+    { label: 'R²', text: num(metrics.rSquared), sign: null, help: 'How close the equity curve is to a straight line (1 = straight, whether rising or falling)' },
     { label: 'Sharpe', text: num(metrics.sharpe), sign: null, help: 'Return per unit of volatility (annualised)' },
     { label: 'Sortino', text: num(metrics.sortino), sign: null, help: 'Like Sharpe, but only downside volatility counts' },
     { label: 'MAR', text: num(metrics.mar), sign: null, help: 'CAGR divided by max drawdown' },

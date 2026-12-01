@@ -116,7 +116,7 @@ built when the engine is the top-level project.
 | Strategy interface and runners | `strategy.hpp`, `backtester.*` (one asset), `multi_backtester.*` (many assets, spreads, swap) |
 | Sleeves (separate buckets of money) | `sleeve.*`: `runSleeves` gives each sleeve its own assets, strategy and cash, runs it alone and adds the results up; `computeSleeveMetrics` for each sleeve and the whole portfolio. `single_asset.*`: `SingleAssetAdapter` runs a one-asset `Strategy` inside a sleeve |
 | Swap (overnight interest) | `swap.*` |
-| Metrics | `metrics.*`: total return, CAGR, max drawdown, Sharpe, Sortino, MAR (CAGR / max drawdown), win rate, profit factor, expectancy |
+| Metrics | `metrics.*`: total return, CAGR, max drawdown, average drawdown, max drawdown days, R² of the equity curve, Sharpe, Sortino, MAR (CAGR / max drawdown), win rate, profit factor, expectancy |
 | Indicators | `indicators/core.hpp`, `indicators/atr.hpp` |
 | Parameter sweeps | `parameter_grid.*`: run any strategy over a grid of parameter values (any number of axes) and keep each run's metrics |
 | Parametric density | `density.*`: how much of the grid gives good results (pass density, plateau density, peak over neighbours, percentile) |

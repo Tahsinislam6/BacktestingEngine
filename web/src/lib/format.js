@@ -19,7 +19,7 @@ export function layoutText(layout) {
   return layout && layout !== 'auto' ? ` · layout ${layout}` : '';
 }
 
-function isNumber(x) {
+export function isNumber(x) {
   return typeof x === 'number' && Number.isFinite(x);
 }
 

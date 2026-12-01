@@ -5,6 +5,40 @@
 #include <limits>
 #include <vector>
 
+namespace
+{
+    // R^2 of the least-squares line through the points (0, y[0]), (1, y[1]), ...
+    double rSquaredOf(const std::vector<double>& y)
+    {
+        if (y.size() < 2)
+            return 0.0;
+
+        const double n = static_cast<double>(y.size());
+        const double meanX = (n - 1.0) / 2.0;
+        double meanY{};
+        for (double v : y)
+            meanY += v;
+        meanY /= n;
+
+        double sxy{};
+        double sxx{};
+        double syy{};
+        for (std::size_t i = 0; i < y.size(); ++i)
+        {
+            const double dx = static_cast<double>(i) - meanX;
+            const double dy = y[i] - meanY;
+            sxy += dx * dy;
+            sxx += dx * dx;
+            syy += dy * dy;
+        }
+
+        // A flat curve has nothing to explain (and would divide by zero).
+        if (syy <= 1e-12)
+            return 0.0;
+        return sxy * sxy / (sxx * syy);
+    }
+}
+
 Metrics computeMetrics(const BacktestResult& result, double startingCash, double periodsPerYear)
 {
     Metrics m;
@@ -16,16 +50,64 @@ Metrics computeMetrics(const BacktestResult& result, double startingCash, double
         m.totalReturn = eq.back() / startingCash - 1.0;
         m.cagr = std::pow(eq.back() / startingCash, periodsPerYear / n) - 1.0;
 
+        const std::vector<std::int64_t>& times = result.timestamps;
+        const bool dated = times.size() == eq.size();
+
         std::vector<double> returns;
         double peak = startingCash;
         double previous = startingCash;
-        for (double e: eq)
+
+        // The drawdown we are currently in, if any.
+        bool inDrawdown = false;
+        double depth{};             // its deepest point so far
+        std::size_t peakIndex{};    // the last bar that was at the peak (the first bar if none was yet)
+        double sumDepths{};
+        int drawdowns{};
+
+        for (std::size_t i = 0; i < eq.size(); ++i)
         {
+            const double e = eq[i];
             peak = std::max(peak, e);
-            m.maxDrawdown = std::max(m.maxDrawdown, (peak - e) / peak);
+            const double drop = (peak - e) / peak;
+            m.maxDrawdown = std::max(m.maxDrawdown, drop);
+
+            // Checked on the recovery bar too, so the time up to the recovery is counted.
+            if (dated && (inDrawdown || drop > 0.0))
+            {
+                const double days = static_cast<double>(times[i] - times[peakIndex]) / kTimestampUnitsPerDay;
+                m.maxDrawdownDays = std::max(m.maxDrawdownDays, days);
+            }
+
+            if (drop > 0.0)
+            {
+                inDrawdown = true;
+                depth = std::max(depth, drop);
+            }
+            else
+            {
+                if (inDrawdown)     // just recovered: file this drawdown away
+                {
+                    sumDepths += depth;
+                    ++drawdowns;
+                    inDrawdown = false;
+                    depth = 0.0;
+                }
+                peakIndex = i;
+            }
+
             returns.push_back(e / previous - 1.0);
             previous = e;
         }
+
+        if (inDrawdown)             // the data ended before it recovered
+        {
+            sumDepths += depth;
+            ++drawdowns;
+        }
+        if (drawdowns > 0)
+            m.avgDrawdown = sumDepths / drawdowns;
+
+        m.rSquared = rSquaredOf(eq);
 
         double mean{};
         for (double r : returns)
