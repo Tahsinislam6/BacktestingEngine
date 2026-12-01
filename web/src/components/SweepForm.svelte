@@ -218,15 +218,9 @@
   .field { display: flex; flex-direction: column; }
   .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .triple { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
-  .group { display: flex; flex-direction: column; gap: 10px; padding: 10px 12px; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; }
-  .group-title { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
-  .hint { margin: 4px 0 0; font-size: 12px; color: var(--muted); }
   .hint.first { margin: -4px 0 0; }
-  .hint.bad { color: var(--bad); }
-  textarea { width: 100%; resize: vertical; background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: 7px; padding: 8px 10px; font: inherit; outline: none; }
-  textarea:focus { border-color: var(--accent); }
   textarea[aria-invalid='true'] { border-color: var(--warn); }
-  .size { padding: 10px 12px; border-radius: 8px; background: var(--panel-2); font-size: 13px; }
-  .size.bad { border: 1px solid rgba(239, 107, 99, 0.4); }
+  .size { padding: 10px 12px; border-radius: var(--radius-small); background: var(--panel-2); font-size: 13px; }
+  .size.bad { border: 1px solid rgba(255, 106, 69, 0.4); }
   .size .hint { margin: 2px 0 0; }
 </style>

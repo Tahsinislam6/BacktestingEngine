@@ -40,14 +40,6 @@
 
 <style>
   .view { display: flex; flex-direction: column; gap: 16px; }
-  h3 { font-size: 16px; display: flex; align-items: center; gap: 10px; }
   .head p { margin: 4px 0 0; }
   .params { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--muted); }
-  .badge { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 99px; text-transform: uppercase; letter-spacing: 0.04em; background: var(--panel-2); color: var(--muted); }
-  .badge.done { color: var(--good); background: rgba(76, 195, 138, 0.12); }
-  .badge.failed { color: var(--bad); background: rgba(239, 107, 99, 0.12); }
-  .badge.running, .badge.queued { color: var(--warn); background: rgba(229, 180, 90, 0.12); }
-  .waiting { display: flex; align-items: center; gap: 12px; color: var(--muted); }
-  .spinner { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--border); border-top-color: var(--accent); animation: spin 0.8s linear infinite; }
-  @keyframes spin { to { transform: rotate(360deg); } }
 </style>

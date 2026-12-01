@@ -6,6 +6,7 @@
   import { CanvasRenderer } from 'echarts/renderers';
   import { drawdownSeries, toPoints } from '../lib/series.js';
   import { num, pct } from '../lib/format.js';
+  import { COLORS, tooltipStyle, gridLines, rangeSlider } from '../lib/theme.js';
 
   echarts.use([LineChart, GridComponent, TooltipComponent, DataZoomComponent, CanvasRenderer]);
 
@@ -17,8 +18,8 @@
 
   const canLog = $derived(equity.length > 0 && Math.min(...equity) > 0);
 
-  const axisText = '#8b95a5';
-  const gridLine = '#222a35';
+  const axisText = COLORS.muted;
+  const gridLine = COLORS.border;
 
   function options(points, drawdown, log) {
     return {
@@ -32,9 +33,7 @@
       tooltip: {
         trigger: 'axis',
         axisPointer: { type: 'line', link: [{ xAxisIndex: 'all' }] },
-        backgroundColor: '#1b212b',
-        borderColor: '#262d39',
-        textStyle: { color: '#e6e9ef' },
+        ...tooltipStyle,
         formatter: (items) => {
           const date = new Date(items[0].value[0]).toISOString().slice(0, 10);
           const rows = items.map((i) => `${i.marker} ${i.seriesName}: <b>${i.seriesIndex === 0 ? num(i.value[1]) : pct(i.value[1])}</b>`);
@@ -49,21 +48,21 @@
         {
           type: log ? 'log' : 'value', gridIndex: 0, scale: true,
           axisLabel: { color: axisText, formatter: (v) => (Math.abs(v) >= 1000 ? num(v, 0) : num(v, v < 10 ? 2 : 0)) },
-          splitLine: { lineStyle: { color: gridLine } },
+          splitLine: gridLines,
         },
         {
           type: 'value', gridIndex: 1, max: 0,
           axisLabel: { color: axisText, formatter: (v) => pct(v, 0) },
-          splitLine: { lineStyle: { color: gridLine } }, splitNumber: 2,
+          splitLine: gridLines, splitNumber: 2,
         },
       ],
       dataZoom: [
         { type: 'inside', xAxisIndex: [0, 1] },
-        { type: 'slider', xAxisIndex: [0, 1], height: 18, bottom: 6, borderColor: '#262d39', backgroundColor: '#151a22', fillerColor: 'rgba(110,168,254,0.15)', textStyle: { color: axisText } },
+        { type: 'slider', xAxisIndex: [0, 1], ...rangeSlider },
       ],
       series: [
-        { name: 'Equity', type: 'line', xAxisIndex: 0, yAxisIndex: 0, data: points, showSymbol: false, sampling: 'lttb', lineStyle: { width: 1.6, color: '#6ea8fe' }, itemStyle: { color: '#6ea8fe' } },
-        { name: 'Drawdown', type: 'line', xAxisIndex: 1, yAxisIndex: 1, data: drawdown, showSymbol: false, sampling: 'lttb', lineStyle: { width: 1, color: '#ef6b63' }, itemStyle: { color: '#ef6b63' }, areaStyle: { color: 'rgba(239,107,99,0.25)' } },
+        { name: 'Equity', type: 'line', xAxisIndex: 0, yAxisIndex: 0, data: points, showSymbol: false, sampling: 'lttb', lineStyle: { width: 1.5, color: COLORS.text }, itemStyle: { color: COLORS.text } },
+        { name: 'Drawdown', type: 'line', xAxisIndex: 1, yAxisIndex: 1, data: drawdown, showSymbol: false, sampling: 'lttb', lineStyle: { width: 1, color: COLORS.bad }, itemStyle: { color: COLORS.bad }, areaStyle: { color: COLORS.badFill } },
       ],
     };
   }

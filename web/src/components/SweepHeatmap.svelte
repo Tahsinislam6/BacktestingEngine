@@ -6,6 +6,7 @@
   import { CanvasRenderer } from 'echarts/renderers';
   import { heatmapCells } from '../lib/sweep.js';
   import { num } from '../lib/format.js';
+  import { COLORS, tooltipStyle } from '../lib/theme.js';
 
   echarts.use([HeatmapChart, GridComponent, TooltipComponent, VisualMapComponent, CanvasRenderer]);
 
@@ -15,7 +16,7 @@
   let element;
   let chart;
 
-  const axisText = '#8b95a5';
+  const axisText = COLORS.muted;
   const rowName = $derived(result.axes[0].param);
   const colName = $derived(result.axes[1].param);
 
@@ -47,9 +48,7 @@
       textStyle: { color: axisText },
       grid: { left: 74, right: 96, top: 12, bottom: 56 },
       tooltip: {
-        backgroundColor: '#1b212b',
-        borderColor: '#262d39',
-        textStyle: { color: '#e6e9ef' },
+        ...tooltipStyle,
         formatter: (p) => {
           const [col, row] = p.value;
           const c = cells[row * result.axes[1].values.length + col];
@@ -64,22 +63,22 @@
       },
       xAxis: {
         type: 'category', data: result.axes[1].values.map(String), name: colName, nameLocation: 'middle', nameGap: 34,
-        axisLabel: { color: axisText, interval: labelEvery(result.axes[1].values.length) }, axisLine: { lineStyle: { color: '#262d39' } },
+        axisLabel: { color: axisText, interval: labelEvery(result.axes[1].values.length) }, axisLine: { lineStyle: { color: COLORS.border } },
         splitArea: { show: false }, axisTick: { show: false }, nameTextStyle: { color: axisText },
       },
       yAxis: {
         type: 'category', data: result.axes[0].values.map(String), name: rowName, nameLocation: 'middle', nameGap: 52, inverse: true,
-        axisLabel: { color: axisText, interval: labelEvery(result.axes[0].values.length) }, axisLine: { lineStyle: { color: '#262d39' } },
+        axisLabel: { color: axisText, interval: labelEvery(result.axes[0].values.length) }, axisLine: { lineStyle: { color: COLORS.border } },
         splitArea: { show: false }, axisTick: { show: false }, nameTextStyle: { color: axisText },
       },
       visualMap: {
         type: 'continuous', seriesIndex: 0, min: lo, max: hi, orient: 'vertical', right: 6, top: 12, bottom: 56, itemWidth: 12,
         precision: 3, calculable: false, text: [metric, ''], textStyle: { color: axisText },
-        inRange: { color: ['#2b2d6e', '#2a6f97', '#3fb68b', '#e9d758'] },
+        inRange: { color: ['#4a1f10', '#99391b', '#ff6a3d', '#ffd2a6'] },   // one hue, dark (low) to light (high)
       },
       series: [
         { type: 'heatmap', data: valid, progressive: 0, emphasis: { itemStyle: { borderColor: '#fff', borderWidth: 1 } } },
-        { type: 'heatmap', data: invalid, progressive: 0, itemStyle: { color: '#232a35' }, emphasis: { itemStyle: { borderColor: '#fff', borderWidth: 1 } } },
+        { type: 'heatmap', data: invalid, progressive: 0, itemStyle: { color: '#262626' }, emphasis: { itemStyle: { borderColor: '#fff', borderWidth: 1 } } },
       ],
     };
   }
@@ -113,6 +112,6 @@
   .legend { display: flex; align-items: center; gap: 6px; font-size: 12px; }
   .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 2px; margin-left: 10px; }
   .legend .outline { border: 1.5px solid #fff; background: transparent; margin-left: 0; }
-  .legend .gray { background: #232a35; border: 1px solid var(--border); }
+  .legend .gray { background: #262626; border: 1px solid var(--border); }
   .chart { width: 100%; height: 420px; }
 </style>

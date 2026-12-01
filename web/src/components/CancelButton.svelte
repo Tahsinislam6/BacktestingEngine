@@ -26,7 +26,7 @@
 
 <style>
   .cancel { display: inline-flex; align-items: center; gap: 10px; }
-  .ghost { background: transparent; border: 1px solid var(--border, #2a3140); color: var(--text, inherit); padding: 4px 12px; border-radius: 6px; cursor: pointer; }
+  .ghost { background: transparent; border: 1px solid var(--border-strong); color: var(--text); padding: 4px 12px; cursor: pointer; }
   .ghost:disabled { opacity: 0.6; cursor: default; }
   .bad { color: var(--bad); }
 </style>

@@ -85,14 +85,16 @@
       <span class="group-title">Parameters</span>
       {#each strategy.params as p (p.name)}
         <div class="field">
-          <label for={'p-' + p.name}>{p.name}</label>
-          <input
-            id={'p-' + p.name}
-            class="mono"
-            inputmode="decimal"
-            bind:value={params[p.name]}
-            aria-invalid={paramErrors[p.name] ? 'true' : 'false'}
-          />
+          <div class="line">
+            <label for={'p-' + p.name}>{p.name}</label>
+            <input
+              id={'p-' + p.name}
+              class="mono"
+              inputmode="decimal"
+              bind:value={params[p.name]}
+              aria-invalid={paramErrors[p.name] ? 'true' : 'false'}
+            />
+          </div>
           {#if paramErrors[p.name]}
             <p class="hint bad">{paramErrors[p.name]}</p>
           {:else}
@@ -103,17 +105,19 @@
     </div>
   {/if}
 
-  <div class="row">
-    <div class="field">
+  <div class="field">
+    <div class="line">
       <label for="cash">Starting cash</label>
       <input id="cash" class="mono" inputmode="decimal" bind:value={cash} aria-invalid={cashError ? 'true' : 'false'} />
-      {#if cashError}<p class="hint bad">{cashError}</p>{/if}
     </div>
-    <div class="field">
+    {#if cashError}<p class="hint bad">{cashError}</p>{/if}
+  </div>
+  <div class="field">
+    <div class="line">
       <label for="ppy">Bars per year</label>
       <input id="ppy" class="mono" inputmode="decimal" bind:value={periodsPerYear} aria-invalid={periodsError ? 'true' : 'false'} />
-      {#if periodsError}<p class="hint bad">{periodsError}</p>{/if}
     </div>
+    {#if periodsError}<p class="hint bad">{periodsError}</p>{/if}
   </div>
   <p class="hint">260 for daily FX, 365 for crypto.</p>
 
@@ -125,10 +129,5 @@
 <style>
   form { display: flex; flex-direction: column; gap: 12px; }
   .field { display: flex; flex-direction: column; }
-  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  .group { display: flex; flex-direction: column; gap: 10px; padding: 10px 12px; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; }
-  .group-title { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
-  .hint { margin: 4px 0 0; font-size: 12px; color: var(--muted); }
-  .hint.bad { color: var(--bad); }
   form > .hint { margin: -6px 0 0; }
 </style>

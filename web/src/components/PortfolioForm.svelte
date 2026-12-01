@@ -107,8 +107,10 @@
     <label class="check"><input type="checkbox" bind:checked={commonPeriodOnly} /> Start when every asset has data</label>
     <p class="hint">Otherwise an asset whose data starts years later sits in cash and dilutes the result.</p>
     <div class="field">
-      <label for="p-ppy">Bars per year</label>
-      <input id="p-ppy" class="mono" inputmode="decimal" bind:value={periodsPerYear} aria-invalid={overall && overall.startsWith('Bars') ? 'true' : 'false'} />
+      <div class="line">
+        <label for="p-ppy">Bars per year</label>
+        <input id="p-ppy" class="mono" inputmode="decimal" bind:value={periodsPerYear} aria-invalid={overall && overall.startsWith('Bars') ? 'true' : 'false'} />
+      </div>
       <p class="hint">260 for daily FX, 365 for crypto.</p>
     </div>
   </div>
@@ -127,17 +129,13 @@
   form { display: flex; flex-direction: column; gap: 12px; }
   .field { display: flex; flex-direction: column; min-width: 0; }
   .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  .sleeve { display: flex; flex-direction: column; gap: 10px; padding: 10px 12px; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; }
+  .sleeve { display: flex; flex-direction: column; gap: 10px; padding: 12px; background: var(--panel-2); border-radius: var(--radius-small); }
   .top { display: flex; gap: 8px; }
   .name { font-weight: 600; }
   .x { padding: 4px 10px; color: var(--muted); }
   .x:hover:not(:disabled) { color: var(--bad); border-color: var(--bad); }
-  .group { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; }
   .check { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--text); font-size: 13px; cursor: pointer; }
   .check input { width: auto; }
-  .hint { margin: 4px 0 0; font-size: 12px; color: var(--muted); }
   .hint.first { margin: -6px 0 0; }
-  .hint.bad { color: var(--bad); }
-  .size { padding: 10px 12px; border-radius: 8px; background: var(--panel-2); font-size: 13px; }
-  .size .hint { margin: 4px 0 0; }
+  .size { padding: 10px 12px; border-radius: var(--radius-small); background: var(--panel-2); font-size: 13px; }
 </style>

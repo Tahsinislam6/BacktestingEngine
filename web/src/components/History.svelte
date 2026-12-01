@@ -17,17 +17,17 @@
           <button class:active={r.id === selectedId} onclick={() => onselect(r.id)}>
             <span class="dot {r.status}" title={r.status}></span>
             <span class="main">
-              <span class="title">#{r.id} · {r.kind === 'portfolio' ? 'portfolio' : r.spec.strategy}{#if r.kind === 'sweep'} <span class="tag">sweep</span>{/if}</span>
-              <span class="sub muted">{r.kind === 'portfolio' ? `${r.spec.sleeves.length} sleeves` : r.spec.dataset} · {whenText(r.createdAt)}</span>
+              <span class="title">#{r.id} · {r.kind === 'portfolio' ? 'portfolio' : r.spec.strategy}</span>
+              <span class="sub muted">{#if r.kind === 'sweep'}<span class="tag">sweep</span>{/if}{r.kind === 'portfolio' ? `${r.spec.sleeves.length} sleeves` : r.spec.dataset} · {whenText(r.createdAt)}</span>
             </span>
             {#if r.status === 'done' && r.kind === 'sweep' && r.headline}
               <span class="mono ret muted" title="plateau density of the real data">plateau {pct(r.headline.plateauDensity, 0)}</span>
             {:else if r.status === 'done' && r.kind === 'portfolio' && r.headline}
-              <span class="mono ret" class:pos={r.headline.totalReturn > 0} class:neg={r.headline.totalReturn < 0}>
+              <span class="mono ret change" class:pos={r.headline.totalReturn > 0} class:neg={r.headline.totalReturn < 0}>
                 {pct(r.headline.totalReturn, 0)}
               </span>
             {:else if r.status === 'done'}
-              <span class="mono ret" class:pos={r.metrics?.totalReturn > 0} class:neg={r.metrics?.totalReturn < 0}>
+              <span class="mono ret change" class:pos={r.metrics?.totalReturn > 0} class:neg={r.metrics?.totalReturn < 0}>
                 {pct(r.metrics?.totalReturn, 0)}
               </span>
             {:else}
@@ -50,25 +50,26 @@
 
 <style>
   .empty { margin: 10px 0 0; }
-  ul { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; max-height: 360px; overflow-y: auto; }
+  ul { list-style: none; margin: 12px -8px 0; padding: 0; display: flex; flex-direction: column; gap: 2px; max-height: 360px; overflow-y: auto; }
   li button {
     width: 100%; display: flex; align-items: center; gap: 10px; text-align: left;
-    background: transparent; border-color: transparent; padding: 8px 8px;
+    background: transparent; border-color: transparent; padding: 7px 8px;
   }
   li button:hover:not(:disabled) { background: var(--panel-2); border-color: transparent; }
-  li button.active { background: var(--panel-2); border-color: var(--border); }
+  li button.active { background: var(--panel-2); border-color: var(--border-strong); }
   .main { display: flex; flex-direction: column; min-width: 0; flex: 1; }
-  .title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .title { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .sub { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .ret { font-size: 13px; }
-  .tag { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--accent); background: rgba(110, 168, 254, 0.14); padding: 1px 6px; border-radius: 99px; margin-left: 4px; }
+  .ret { font-size: 12px; white-space: nowrap; }
+  .change.pos::before { content: '▲ '; font-size: 9px; }
+  .change.neg::before { content: '▼ '; font-size: 9px; }
+  .tag { font-size: 10px; color: var(--accent); background: rgba(255, 106, 61, 0.12); padding: 1px 7px; border-radius: 99px; margin-right: 6px; }
   .tried { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
-  .tried-title { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; }
+  .tried-title { font-size: 12px; }
   .tried-row { display: flex; justify-content: space-between; }
   .status { font-size: 12px; }
-  .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--muted); }
+  .dot { width: 6px; height: 6px; border-radius: 50%; flex: none; background: var(--muted); }
   .dot.done { background: var(--good); }
   .dot.failed { background: var(--bad); }
-  .dot.cancelled { background: var(--muted, #7d8590); }
   .dot.running, .dot.queued { background: var(--warn); }
 </style>

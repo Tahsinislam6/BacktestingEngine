@@ -67,23 +67,10 @@
 
 <style>
   .view { display: flex; flex-direction: column; gap: 16px; }
-  h3 { font-size: 16px; display: flex; align-items: center; gap: 10px; }
   .head p { margin: 4px 0 0; }
-  .small { font-size: 12px; margin: 10px 0 0; }
-  .kind { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 99px; text-transform: uppercase; letter-spacing: 0.04em; background: rgba(110, 168, 254, 0.14); color: var(--accent); }
-  .badge { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 99px; text-transform: uppercase; letter-spacing: 0.04em; background: var(--panel-2); color: var(--muted); }
-  .badge.done { color: var(--good); background: rgba(76, 195, 138, 0.12); }
-  .badge.failed { color: var(--bad); background: rgba(239, 107, 99, 0.12); }
-  .badge.running, .badge.queued { color: var(--warn); background: rgba(229, 180, 90, 0.12); }
-  .waiting { display: flex; align-items: center; gap: 12px; color: var(--muted); }
-  .spinner { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--border); border-top-color: var(--accent); animation: spin 0.8s linear infinite; }
-  @keyframes spin { to { transform: rotate(360deg); } }
+  .small { margin: 10px 0 0; }
   .scroll { overflow-x: auto; margin-top: 10px; }
-  table { width: 100%; border-collapse: collapse; font-size: 13px; }
-  th { text-align: left; font-weight: 500; color: var(--muted); font-size: 12px; padding: 6px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
-  td { padding: 8px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
-  .r { text-align: right; }
   .name { font-weight: 600; }
   .sub { display: block; font-weight: 400; font-size: 12px; }
-  tr.total td { border-top: 2px solid var(--border); font-weight: 600; background: var(--panel-2); }
+  tr.total td { border-top: 1px solid var(--border-strong); font-weight: 600; }
 </style>

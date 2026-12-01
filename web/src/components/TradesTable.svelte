@@ -59,10 +59,8 @@
 <style>
   .none { margin: 10px 0 0; }
   .scroll { overflow: auto; max-height: 420px; margin-top: 10px; }
-  table { width: 100%; border-collapse: collapse; font-size: 13px; }
-  th { text-align: left; font-weight: 500; color: var(--muted); font-size: 12px; padding: 6px 10px; position: sticky; top: 0; background: var(--panel); border-bottom: 1px solid var(--border); }
-  td { padding: 6px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
-  .r { text-align: right; }
+  th { position: sticky; top: 0; background: var(--panel); }
+  .long, .short { text-transform: capitalize; }
   .long { color: var(--good); }
   .short { color: var(--bad); }
   .open { color: var(--warn); }

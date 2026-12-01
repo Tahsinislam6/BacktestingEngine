@@ -20,6 +20,14 @@
   let ready = $state(false);
   let mode = $state('run');           // which form is showing: 'run', 'sweep' or 'portfolio'
 
+  // The buttons of the side bar; `icon` is the path of a 24 x 24 line drawing.
+  const MODES = [
+    { id: 'run', label: 'Run', title: 'Single run', icon: 'M7 5l12 7-12 7z' },
+    { id: 'sweep', label: 'Sweep', title: 'Density sweep', icon: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z' },
+    { id: 'portfolio', label: 'Portfolio', title: 'Portfolio', icon: 'M12 3l9 5-9 5-9-5zM3 13l9 5 9-5' },
+  ];
+  const KIND_NAMES = { sweep: 'Sweep', portfolio: 'Portfolio' };
+
   const ideasTried = $derived(ideasByDataset(runs));
   const ideasTotal = $derived(Object.values(ideasTried).reduce((a, b) => a + b, 0));
 
@@ -86,22 +94,33 @@
 </script>
 
 <div class="shell">
-  <header>
-    <h1>Backtesting</h1>
-    <span class="muted">{runs.length} {runs.length === 1 ? 'run' : 'runs'} logged · {ideasTotal.toLocaleString('en-US')} ideas tried</span>
-  </header>
+  <nav aria-label="What to run">
+    <span class="logo" aria-hidden="true">
+      <svg viewBox="0 0 24 24"><path d="M4 17l5-6 4 3 7-9" /></svg>
+    </span>
+    {#each MODES as m (m.id)}
+      <button class:on={mode === m.id} aria-pressed={mode === m.id} title={m.title} onclick={() => (mode = m.id)}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d={m.icon} /></svg>
+        <span>{m.label}</span>
+      </button>
+    {/each}
+  </nav>
 
-  {#if loadError}
-    <div class="error-box banner">{loadError}</div>
-  {/if}
+  <div class="page">
+    <header>
+      <h1>
+        <span class="muted">Backtest</span> <span class="muted">/</span>
+        {selected ? `${KIND_NAMES[selected.kind] ?? 'Run'} #${selected.id}` : 'New'}
+      </h1>
+      <span class="muted small">{runs.length} {runs.length === 1 ? 'run' : 'runs'} logged · {ideasTotal.toLocaleString('en-US')} ideas tried</span>
+    </header>
 
-  <main>
-    <aside>
-      <div class="tabs">
-        <button class:on={mode === 'run'} onclick={() => (mode = 'run')}>Single run</button>
-        <button class:on={mode === 'sweep'} onclick={() => (mode = 'sweep')}>Density sweep</button>
-        <button class:on={mode === 'portfolio'} onclick={() => (mode = 'portfolio')}>Portfolio</button>
-      </div>
+    {#if loadError}
+      <div class="error-box banner">{loadError}</div>
+    {/if}
+
+    <main>
+      <aside>
       {#if mode === 'run'}
         <RunForm {strategies} {datasets} {layouts} onsubmit={submit} />
       {:else if mode === 'sweep'}
@@ -125,27 +144,40 @@
         </div>
       {/if}
     </section>
-  </main>
+    </main>
+  </div>
 </div>
 
 <style>
-  .shell { max-width: 1400px; margin: 0 auto; padding: 20px 24px 48px; }
-  header { display: flex; align-items: baseline; gap: 14px; margin-bottom: 18px; }
-  header h1 { font-size: 20px; }
+  .shell { display: grid; grid-template-columns: 76px minmax(0, 1fr); min-height: 100vh; }
+
+  nav {
+    position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; align-items: center; gap: 8px;
+    padding: 16px 8px; background: var(--panel); border-right: 1px solid var(--border);
+  }
+  nav svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .logo { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: var(--accent); color: #0a0a0a; margin-bottom: 18px; }
+  .logo svg { stroke-width: 2.4; }
+  nav button { display: flex; flex-direction: column; align-items: center; gap: 3px; width: 100%; padding: 8px 0 6px; background: transparent; border-color: transparent; color: var(--muted); font-size: 10px; }
+  nav button:hover:not(:disabled) { color: var(--text); }
+  nav button.on { background: var(--panel-2); border-color: var(--border); color: var(--text); }
+
+  .page { width: 100%; max-width: 1440px; margin: 0 auto; padding: 0 24px 48px; min-width: 0; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; padding: 18px 0 16px; }
+  header h1 { font-size: 15px; }
   .banner { margin-bottom: 16px; }
-  main { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 20px; align-items: start; }
-  aside { display: flex; flex-direction: column; gap: 20px; position: sticky; top: 16px; }
+  main { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 16px; align-items: start; }
+  aside { display: flex; flex-direction: column; gap: 16px; }
   section { min-width: 0; }
-  .tabs { display: flex; }
-  .tabs button { flex: 1; border-radius: 0; padding: 8px 6px; }
-  .tabs button:first-child { border-radius: 8px 0 0 8px; }
-  .tabs button:last-child { border-radius: 0 8px 8px 0; }
-  .tabs button + button { border-left: 0; }
-  .tabs button.on { background: var(--accent-strong); border-color: var(--accent-strong); color: #fff; font-weight: 600; }
-  .empty { text-align: center; padding: 64px 24px; }
+  .empty { padding: 64px 24px; justify-content: center; text-align: center; }
+  .empty h3 { justify-content: center; }
   .empty p { margin: 8px 0 0; }
   @media (max-width: 900px) {
-    main { grid-template-columns: 1fr; }
-    aside { position: static; }
+    .shell { grid-template-columns: minmax(0, 1fr); }
+    nav { position: static; height: auto; flex-direction: row; border-right: 0; border-bottom: 1px solid var(--border); padding: 10px 16px; }
+    nav button { width: 76px; }
+    .logo { margin: 0 12px 0 0; }
+    .page { padding: 0 16px 32px; }
+    main { grid-template-columns: minmax(0, 1fr); }
   }
 </style>

@@ -7,6 +7,7 @@
   import { stackedSeries } from '../lib/portfolio.js';
   import { drawdownSeries, toPoints } from '../lib/series.js';
   import { num, pct } from '../lib/format.js';
+  import { COLORS, SERIES, tooltipStyle, gridLines, rangeSlider } from '../lib/theme.js';
 
   echarts.use([LineChart, GridComponent, TooltipComponent, DataZoomComponent, LegendComponent, CanvasRenderer]);
 
@@ -16,10 +17,8 @@
   let element;
   let chart;
 
-  const axisText = '#8b95a5';
-  const gridLine = '#222a35';
-  // One colour per sleeve, cycling; the combined drawdown is red as elsewhere.
-  const palette = ['#6ea8fe', '#4cc38a', '#e5b45a', '#c792ea', '#5ad1d1', '#f78fb3', '#9aa7b8', '#b8d46a'];
+  const axisText = COLORS.muted;
+  const gridLine = COLORS.border;
 
   function options() {
     const sleeves = stackedSeries(result);
@@ -28,7 +27,7 @@
       animation: false,
       backgroundColor: 'transparent',
       textStyle: { color: axisText },
-      color: palette,
+      color: SERIES,
       legend: { top: 0, textStyle: { color: axisText }, icon: 'roundRect', itemWidth: 10, itemHeight: 10 },
       grid: [
         { left: 72, right: 20, top: 34, height: '52%' },
@@ -37,7 +36,7 @@
       tooltip: {
         trigger: 'axis',
         axisPointer: { type: 'line', link: [{ xAxisIndex: 'all' }] },
-        backgroundColor: '#1b212b', borderColor: '#262d39', textStyle: { color: '#e6e9ef' },
+        ...tooltipStyle,
         formatter: (items) => {
           const date = new Date(items[0].value[0]).toISOString().slice(0, 10);
           const parts = items.filter((i) => i.seriesIndex < sleeves.length);
@@ -52,12 +51,12 @@
         { type: 'time', gridIndex: 1, axisLabel: { color: axisText }, axisLine: { lineStyle: { color: gridLine } }, splitLine: { show: false } },
       ],
       yAxis: [
-        { type: 'value', gridIndex: 0, axisLabel: { color: axisText, formatter: (v) => num(v, 0) }, splitLine: { lineStyle: { color: gridLine } } },
-        { type: 'value', gridIndex: 1, max: 0, axisLabel: { color: axisText, formatter: (v) => pct(v, 0) }, splitLine: { lineStyle: { color: gridLine } }, splitNumber: 2 },
+        { type: 'value', gridIndex: 0, axisLabel: { color: axisText, formatter: (v) => num(v, 0) }, splitLine: gridLines },
+        { type: 'value', gridIndex: 1, max: 0, axisLabel: { color: axisText, formatter: (v) => pct(v, 0) }, splitLine: gridLines, splitNumber: 2 },
       ],
       dataZoom: [
         { type: 'inside', xAxisIndex: [0, 1] },
-        { type: 'slider', xAxisIndex: [0, 1], height: 18, bottom: 6, borderColor: '#262d39', backgroundColor: '#151a22', fillerColor: 'rgba(110,168,254,0.15)', textStyle: { color: axisText } },
+        { type: 'slider', xAxisIndex: [0, 1], ...rangeSlider },
       ],
       series: [
         ...sleeves.map((s) => ({
@@ -66,7 +65,8 @@
         })),
         {
           name: 'Drawdown', type: 'line', xAxisIndex: 1, yAxisIndex: 1, data: drawdown, showSymbol: false, sampling: 'lttb',
-          lineStyle: { width: 1, color: '#ef6b63' }, itemStyle: { color: '#ef6b63' }, areaStyle: { color: 'rgba(239,107,99,0.25)' },
+          // grey, so it cannot be mistaken for one of the sleeves' colours
+          lineStyle: { width: 1, color: COLORS.muted }, itemStyle: { color: COLORS.muted }, areaStyle: { color: 'rgba(138, 138, 138, 0.18)' },
         },
       ],
     };

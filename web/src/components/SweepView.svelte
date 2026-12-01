@@ -58,6 +58,7 @@
 
     <div class="panel">
       <h2>Real data against shuffled data</h2>
+      <div class="scroll">
       <table class="mono">
         <thead><tr><th></th><th class="r">Real</th><th class="r">Shuffled median</th><th class="r">Shuffled 95th</th><th class="r">Copies at or above real</th></tr></thead>
         <tbody>
@@ -77,6 +78,7 @@
           </tr>
         </tbody>
       </table>
+      </div>
       <p class="muted small">Numbers only. Judge them against the rule you wrote before running; do not re-run with other settings to rescue a result.</p>
     </div>
 
@@ -87,30 +89,17 @@
 
 <style>
   .view { display: flex; flex-direction: column; gap: 16px; }
-  h3 { font-size: 16px; display: flex; align-items: center; gap: 10px; }
   .head p { margin: 4px 0 0; }
-  .small { font-size: 12px; }
-  .kind { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 99px; text-transform: uppercase; letter-spacing: 0.04em; background: rgba(110, 168, 254, 0.14); color: var(--accent); }
-  .badge { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 99px; text-transform: uppercase; letter-spacing: 0.04em; background: var(--panel-2); color: var(--muted); }
-  .badge.done { color: var(--good); background: rgba(76, 195, 138, 0.12); }
-  .badge.failed { color: var(--bad); background: rgba(239, 107, 99, 0.12); }
-  .badge.running, .badge.queued { color: var(--warn); background: rgba(229, 180, 90, 0.12); }
   .rule { border-color: rgba(229, 180, 90, 0.35); background: rgba(229, 180, 90, 0.05); }
   .rule p { margin: 8px 0 0; white-space: pre-wrap; }
-  .waiting { display: flex; align-items: center; gap: 12px; color: var(--muted); }
   .bar-wrap { display: flex; flex-direction: column; gap: 8px; width: 100%; }
-  .bar { height: 8px; border-radius: 99px; background: var(--panel-2); overflow: hidden; }
+  .bar { height: 6px; border-radius: 99px; background: var(--panel-2); overflow: hidden; }
   .fill { height: 100%; background: var(--accent); transition: width 0.3s ease; }
-  .spinner { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--border); border-top-color: var(--accent); animation: spin 0.8s linear infinite; }
-  @keyframes spin { to { transform: rotate(360deg); } }
   .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
-  .card { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; }
+  .card { display: flex; flex-direction: column; gap: 2px; padding: 14px 16px; }
   .label { font-size: 12px; }
-  .value { font-size: 20px; font-weight: 600; }
+  .value { font-size: 20px; }
   .sub { font-size: 11px; }
-  table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 10px; }
-  th { text-align: left; font-weight: 500; color: var(--muted); font-size: 12px; padding: 6px 10px; border-bottom: 1px solid var(--border); }
-  td { padding: 8px 10px; border-bottom: 1px solid var(--border); }
-  .r { text-align: right; }
+  .scroll { overflow-x: auto; margin-top: 10px; }
   .panel > .small { margin: 10px 0 0; }
 </style>
