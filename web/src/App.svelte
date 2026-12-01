@@ -1,7 +1,7 @@
 <script>
   import { onMount } from 'svelte';
   import { getStrategies, getDatasets, getLayouts, getRuns, getRun, postRun, postSweep, postPortfolio } from './lib/api.js';
-  import { isActive, isFinished } from './lib/status.js';
+  import { isActive, needsPolling } from './lib/status.js';
   import { ideasByDataset } from './lib/sweep.js';
   import RunForm from './components/RunForm.svelte';
   import History from './components/History.svelte';
@@ -72,23 +72,25 @@
     ready = true;
   });
 
-  // While the selected run is queued or running, ask for it again until it is finished.
-  const activeId = $derived(
-    selected && isActive(selected.status) ? selected.id : null,
-  );
+  // While any run is queued or running, ask again for the history (and for the selected run, if it is the unfinished one).
+  const polling = $derived(needsPolling(runs, selected));
 
-  $effect(() => {
-    const id = activeId;
-    if (!id) return;
-    const timer = setInterval(async () => {
-      try {
+  async function poll() {
+    try {
+      const id = isActive(selected?.status) ? selected.id : null;
+      if (id) {
         const latest = await getRun(id);
         if (selected?.id === id) selected = latest;
-        if (isFinished(latest.status)) await refreshRuns();
-      } catch {
-        // a missed poll is not worth showing; the next one tries again
       }
-    }, 600);
+      await refreshRuns();
+    } catch {
+      // a missed poll is not worth showing; the next one tries again
+    }
+  }
+
+  $effect(() => {
+    if (!polling) return;
+    const timer = setInterval(poll, 600);
     return () => clearInterval(timer);
   });
 </script>
