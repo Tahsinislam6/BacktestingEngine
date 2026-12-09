@@ -518,3 +518,20 @@ TEST(BacktesterTimestampTest, OnePerEquityPointFromTheBars)
 
     EXPECT_EQ(r.timestamps, (std::vector<std::int64_t>{10, 20, 35}));
 }
+
+// ---------- closing part of a trade ----------
+
+TEST(SingleAssetPartialCloseTest, ClosesPartAtTheCloseAndKeepsTheRestOpen)
+{
+    ScriptedStrategy strategy({{openOrder(Direction::Long, 10)}, {closePartOrder(1, 4)}});
+
+    const BacktestResult r = runBacktest(makeSeries({flatBar(1, 100), flatBar(2, 110)}), strategy, 10000.0);
+
+    ASSERT_EQ(r.closedTrades.size(), 1u);
+    EXPECT_DOUBLE_EQ(r.closedTrades[0].trade.quantity, 4.0);
+    EXPECT_DOUBLE_EQ(r.closedTrades[0].exitPrice, 110.0);
+    EXPECT_DOUBLE_EQ(r.closedTrades[0].pnl, 40.0);
+    ASSERT_EQ(r.openTrades.size(), 1u);
+    EXPECT_DOUBLE_EQ(r.openTrades[0].quantity, 6.0);
+    EXPECT_DOUBLE_EQ(r.finalEquity, 10100.0);
+}

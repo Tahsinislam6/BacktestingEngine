@@ -43,6 +43,35 @@ bool Portfolio::close(int id, double price, std::int64_t time, ExitReason why)
     return true;
 }
 
+bool Portfolio::closePart(int id, double quantity, double price, std::int64_t time, ExitReason why)
+{
+    auto it = std::find_if(open_.begin(), open_.end(),
+    [id](const Trade& t) {return t.id == id;});
+    if (it == open_.end() || !(quantity > 0.0))      // written this way so that NaN is refused too
+        return false;
+
+    if (quantity >= it->quantity)
+        return close(id, price, time, why);
+
+    // The closed part is a copy of the trade with its share of the quantity and of the swap; the open trade keeps the rest.
+    const double share = quantity / it->quantity;
+    ClosedTrade c;
+    c.trade = *it;
+    c.trade.quantity = quantity;
+    c.trade.swap = it->swap * share;
+    c.exitPrice = price;
+    c.exitTime = time;
+    c.reason = why;
+    c.pnl = pnlOf(c.trade, price) + c.trade.swap;
+
+    cash_ += c.pnl;
+    closed_.push_back(c);
+
+    it->quantity -= quantity;
+    it->swap -= c.trade.swap;
+    return true;
+}
+
 bool Portfolio::moveStop(int id, double price, ExitReason why)
 {
     auto it = std::find_if(open_.begin(), open_.end(),

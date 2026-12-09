@@ -1302,3 +1302,78 @@ TEST(MultiBacktesterTimestampTest, OnePerEquityPointFromTheSnapshots)
 
     EXPECT_EQ(r.timestamps, (std::vector<std::int64_t>{10, 20, 35}));
 }
+
+// ---------- closing part of a trade ----------
+//
+// An order from closePartOrder(id, quantity) closes only that quantity of the trade, at the close of its asset's bar and with
+// the same spread as a full close; the rest stays open under the same id with its stops. A quantity of the whole trade or more
+// closes all of it. If the asset has no bar today the order is ignored.
+
+TEST(PartialCloseTest, ClosesPartAtTheCloseWithTheSpreadAndKeepsTheRest)
+{
+    const AlignedData d = makeData(1, {snap(1, {flatBar(1, 100)}), snap(2, {flatBar(2, 110)})});
+    ScriptedMulti s({{openOrder(Direction::Long, 10, std::nullopt, std::nullopt, 0)}, {closePartOrder(1, 4)}});
+
+    const BacktestResult r = runMultiBacktest(d, s, kCash, {2.0});
+
+    ASSERT_EQ(r.closedTrades.size(), 1u);
+    EXPECT_DOUBLE_EQ(r.closedTrades[0].trade.quantity, 4.0);
+    EXPECT_DOUBLE_EQ(r.closedTrades[0].exitPrice, 109.0);
+    EXPECT_DOUBLE_EQ(r.closedTrades[0].pnl, 32.0);                    // 4 * (109 - 101)
+    ASSERT_EQ(r.openTrades.size(), 1u);
+    EXPECT_EQ(r.openTrades[0].id, 1);
+    EXPECT_DOUBLE_EQ(r.openTrades[0].quantity, 6.0);
+    EXPECT_DOUBLE_EQ(r.finalEquity, kCash + 32.0 + 6.0 * (110 - 101));
+}
+
+TEST(PartialCloseTest, TheRestKeepsItsStopAndIsStoppedOutLater)
+{
+    const AlignedData d = makeData(1, {snap(1, {flatBar(1, 100)}), snap(2, {flatBar(2, 100)}),
+                                       snap(3, {makeBar(3, 100, 100, 90, 95)})});
+    ScriptedMulti s({{openOrder(Direction::Long, 10, 95.0, std::nullopt, 0)}, {closePartOrder(1, 4)}});
+
+    const BacktestResult r = runMultiBacktest(d, s, kCash);
+
+    ASSERT_EQ(r.closedTrades.size(), 2u);
+    EXPECT_EQ(r.closedTrades[0].reason, ExitReason::Signal);
+    EXPECT_DOUBLE_EQ(r.closedTrades[0].trade.quantity, 4.0);
+    EXPECT_EQ(r.closedTrades[1].reason, ExitReason::StopLoss);
+    EXPECT_DOUBLE_EQ(r.closedTrades[1].trade.quantity, 6.0);
+    EXPECT_DOUBLE_EQ(r.closedTrades[1].pnl, -30.0);                   // 6 * (95 - 100)
+    EXPECT_TRUE(r.openTrades.empty());
+}
+
+TEST(PartialCloseTest, TheWholeQuantityOrMoreClosesTheTrade)
+{
+    const AlignedData d = makeData(1, {snap(1, {flatBar(1, 100)}), snap(2, {flatBar(2, 110)})});
+    ScriptedMulti s({{openOrder(Direction::Long, 10, std::nullopt, std::nullopt, 0)}, {closePartOrder(1, 99)}});
+
+    const BacktestResult r = runMultiBacktest(d, s, kCash);
+
+    ASSERT_EQ(r.closedTrades.size(), 1u);
+    EXPECT_DOUBLE_EQ(r.closedTrades[0].trade.quantity, 10.0);
+    EXPECT_TRUE(r.openTrades.empty());
+}
+
+TEST(PartialCloseTest, IsIgnoredWhenTheAssetHasNoBarToday)
+{
+    const AlignedData d = makeData(1, {snap(1, {flatBar(1, 100)}), snap(2, {std::nullopt})});
+    ScriptedMulti s({{openOrder(Direction::Long, 10, std::nullopt, std::nullopt, 0)}, {closePartOrder(1, 4)}});
+
+    const BacktestResult r = runMultiBacktest(d, s, kCash);
+
+    EXPECT_TRUE(r.closedTrades.empty());
+    ASSERT_EQ(r.openTrades.size(), 1u);
+    EXPECT_DOUBLE_EQ(r.openTrades[0].quantity, 10.0);
+}
+
+TEST(PartialCloseTest, AnUnknownIdIsIgnored)
+{
+    const AlignedData d = makeData(1, {snap(1, {flatBar(1, 100)}), snap(2, {flatBar(2, 110)})});
+    ScriptedMulti s({{openOrder(Direction::Long, 10, std::nullopt, std::nullopt, 0)}, {closePartOrder(42, 4)}});
+
+    const BacktestResult r = runMultiBacktest(d, s, kCash);
+
+    EXPECT_TRUE(r.closedTrades.empty());
+    EXPECT_DOUBLE_EQ(r.openTrades[0].quantity, 10.0);
+}

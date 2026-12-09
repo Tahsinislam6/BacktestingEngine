@@ -81,8 +81,11 @@ namespace
             if (!bar)
                 return;   // that asset has no bar today: the trade stays open
 
-            portfolio.close(order.tradeId, exitFill(it->direction, bar->close, halfSpread(spreads, it->asset)),
-                            bar->timestamp, order.reason);
+            const double price = exitFill(it->direction, bar->close, halfSpread(spreads, it->asset));
+            if (order.quantity > 0.0)
+                portfolio.closePart(order.tradeId, order.quantity, price, bar->timestamp, order.reason);
+            else
+                portfolio.close(order.tradeId, price, bar->timestamp, order.reason);
         }
     }
 }

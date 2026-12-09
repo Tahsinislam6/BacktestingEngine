@@ -18,6 +18,12 @@ class Portfolio
         
         bool close(int id, double price, std::int64_t time, ExitReason why);
 
+        // Closes `quantity` of an open trade at `price`. The part that closes is recorded as its own closed trade (same id,
+        // the quantity closed); the rest stays open under the same id with the smaller quantity and the same entry and stops.
+        // The trade's swap so far is shared out in proportion to quantity. A quantity of the whole trade or more closes the
+        // whole trade, like close(). Returns false (and does nothing) for an unknown id or a quantity that is not above 0.
+        bool closePart(int id, double quantity, double price, std::int64_t time, ExitReason why);
+
         // Gives an open trade a new stop; a hit of it is recorded as `why`. The trade's initialStop is not touched.
         // Returns false (and does nothing) if there is no open trade with that id.
         bool moveStop(int id, double price, ExitReason why);

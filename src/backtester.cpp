@@ -33,6 +33,8 @@ namespace
             if (order.stopLoss)
                 portfolio.moveStop(order.tradeId, *order.stopLoss, order.reason);
         }
+        else if (order.quantity > 0.0)
+            portfolio.closePart(order.tradeId, order.quantity, bar.close, bar.timestamp, order.reason);
         else
             portfolio.close(order.tradeId, bar.close, bar.timestamp, order.reason);
     }

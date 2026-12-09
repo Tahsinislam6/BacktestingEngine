@@ -30,6 +30,22 @@ TEST(OrderTest, CloseOrderSetsTypeAndId)
     EXPECT_EQ(o.tradeId, 7);
 }
 
+TEST(OrderTest, ACloseOrderClosesTheWholeTradeUnlessAQuantityIsGiven)
+{
+    EXPECT_DOUBLE_EQ(closeOrder(7).quantity, 0.0);       // 0 = all of it
+}
+
+TEST(OrderTest, ClosePartOrderCarriesTheQuantityAndTheReason)
+{
+    Order o = closePartOrder(7, 2.5, ExitReason::Trailing);
+
+    EXPECT_EQ(o.type, OrderType::Close);
+    EXPECT_EQ(o.tradeId, 7);
+    EXPECT_DOUBLE_EQ(o.quantity, 2.5);
+    EXPECT_EQ(o.reason, ExitReason::Trailing);
+    EXPECT_EQ(closePartOrder(7, 2.5).reason, ExitReason::Signal);
+}
+
 // ---------- asset ----------
 
 TEST(OrderTest, AssetDefaultsToZero)
