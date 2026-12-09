@@ -174,7 +174,7 @@ json strategiesToJson(const StrategyRegistry& registry)
         for (const ParamSpec& p : info.params)
             params.push_back({{"name", p.name}, {"default", p.defaultValue}, {"min", p.min}, {"max", p.max},
                               {"integer", p.integer}, {"description", p.description}});
-        list.push_back({{"name", info.name}, {"description", info.description}, {"params", params}});
+        list.push_back({{"name", info.name}, {"description", info.description}, {"params", params}, {"multiAsset", info.multiAsset}});
     }
     return list;
 }

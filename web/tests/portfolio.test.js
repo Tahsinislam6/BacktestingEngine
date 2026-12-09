@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   newSleeve, sleeveErrors, portfolioError, totalCash, buildPortfolioRequest, summaryRows, stackedSeries, tradeKey, MAX_SLEEVES,
+  datasetsOf, assetName, hasMultiAsset,
 } from '../src/lib/portfolio.js';
 import { ideasByDataset } from '../src/lib/sweep.js';
 
@@ -14,6 +15,11 @@ const strategies = [
     ],
   },
 ];
+const basket = {
+  name: 'basket',
+  multiAsset: true,
+  params: [{ name: 'topN', default: 5, min: 1, max: 50, integer: true, description: '' }],
+};
 const datasets = ['btc.v.txt', 'eth.v.txt'];
 
 describe('newSleeve', () => {
@@ -166,5 +172,81 @@ describe('tradeKey', () => {
   });
   it('does not confuse a sleeve name that ends in digits', () => {
     expect(tradeKey({ id: 11, sleeve: 'A' })).not.toBe(tradeKey({ id: 1, sleeve: 'A1' }));
+  });
+});
+
+describe('sleeves with a multi-asset strategy', () => {
+  const withBasket = [...strategies, basket];
+
+  it('start with the chosen dataset as the only entry of the list', () => {
+    const s = newSleeve(withBasket, datasets, [], { dataset: 'eth.v.txt', strategy: 'basket' });
+    expect(s.datasets).toEqual(['eth.v.txt']);
+    expect(s.params).toEqual({ topN: '5' });
+  });
+
+  it('need at least one dataset in the list, whatever the single dataset says', () => {
+    const sleeve = { name: 'MIX', dataset: 'btc.v.txt', datasets: [], strategy: 'basket', params: { topN: '5' }, cash: '1000' };
+    expect(sleeveErrors(sleeve, withBasket, [])?.datasets).toMatch(/dataset/i);
+    expect(sleeveErrors({ ...sleeve, datasets: ['btc.v.txt', 'eth.v.txt'] }, withBasket, [])).toBe(null);
+  });
+
+  it('do not need the single dataset', () => {
+    const sleeve = { name: 'MIX', dataset: '', datasets: ['a.txt'], strategy: 'basket', params: { topN: '5' }, cash: '1000' };
+    expect(sleeveErrors(sleeve, withBasket, [])).toBe(null);
+  });
+
+  it('send datasets and no dataset; a single-asset sleeve sends dataset and no datasets', () => {
+    const body = buildPortfolioRequest({
+      sleeves: [
+        { name: 'MIX', dataset: 'btc.v.txt', datasets: ['a.txt', 'b.txt'], strategy: 'basket', params: { topN: '5' }, cash: '1000', layout: 'auto' },
+        { name: 'BTC', dataset: 'btc.v.txt', datasets: ['stale.txt'], strategy: 'buy_and_hold', params: { fraction: '1' }, cash: '1000' },
+      ],
+      commonPeriodOnly: false,
+      periodsPerYear: '260',
+      strategies: withBasket,
+    });
+    expect(body.sleeves[0]).toEqual({ name: 'MIX', datasets: ['a.txt', 'b.txt'], strategy: 'basket', params: { topN: 5 }, cash: 1000, layout: 'auto' });
+    expect(body.sleeves[1]).toEqual({ name: 'BTC', dataset: 'btc.v.txt', strategy: 'buy_and_hold', params: { fraction: 1 }, cash: 1000, layout: 'auto' });
+  });
+});
+
+describe('datasetsOf', () => {
+  it('is the list for a multi-asset sleeve and the one dataset otherwise', () => {
+    expect(datasetsOf({ dataset: '', datasets: ['a', 'b'] })).toEqual(['a', 'b']);
+    expect(datasetsOf({ dataset: 'a' })).toEqual(['a']);
+    expect(datasetsOf({ dataset: 'a', datasets: [] })).toEqual(['a']);
+  });
+});
+
+describe('ideasByDataset with multi-asset sleeves', () => {
+  it('counts a portfolio once on every dataset in any of its sleeves', () => {
+    const runs = [
+      { kind: 'portfolio', ideas: 1, spec: { sleeves: [{ dataset: '', datasets: ['a.txt', 'b.txt'] }, { dataset: 'a.txt' }] } },
+    ];
+    expect(ideasByDataset(runs)).toEqual({ 'a.txt': 1, 'b.txt': 1 });
+  });
+});
+
+describe('summaryRows with multi-asset sleeves', () => {
+  it('shows the list of datasets', () => {
+    const rows = summaryRows({
+      ...result,
+      sleeves: [{ ...result.sleeves[0], dataset: '', datasets: ['a.txt', 'b.txt'] }, result.sleeves[1]],
+    });
+    expect(rows[0].dataset).toBe('a.txt, b.txt');
+    expect(rows[1].dataset).toBe('b.txt');
+  });
+});
+
+describe('assetName and hasMultiAsset', () => {
+  const r = { assets: ['A', 'mix/up.txt', 'mix/late.txt'], spec: { sleeves: [{ datasets: [] }, { datasets: ['up.txt', 'late.txt'] }] } };
+  it('names the asset of a trade from the result list', () => {
+    expect(assetName(r, { asset: 2 })).toBe('mix/late.txt');
+    expect(assetName(r, { asset: 7 })).toBe('');
+    expect(assetName({}, { asset: 0 })).toBe('');
+  });
+  it('knows whether any sleeve trades several datasets', () => {
+    expect(hasMultiAsset(r.spec)).toBe(true);
+    expect(hasMultiAsset({ sleeves: [{ dataset: 'a' }, { dataset: 'b', datasets: [] }] })).toBe(false);
   });
 });

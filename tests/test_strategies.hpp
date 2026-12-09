@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 
+#include "multi_backtester.hpp"
 #include "registry.hpp"
 #include "strategy.hpp"
 
@@ -88,4 +89,47 @@ inline void writeSixBars(const std::filesystem::path& file, int firstClose = 100
         const int close = firstClose + step * i;
         out << "X,D,2020010" << (firstDay + i) << ",000000," << close << "," << close << "," << close << "," << close << ",0,0\n";
     }
+}
+
+// "hold_each" (a multi-asset strategy): after waiting `delay` snapshots (0..3, default 0) it buys `size` units (1..4, default 1)
+// of every asset at the close of the first snapshot in which that asset has a bar, and holds to the end. It never closes anything. With a `size` of 1 each asset adds (last close -
+// the close on its first bar) to the equity.
+class HoldEach : public MultiStrategy
+{
+public:
+    HoldEach(int size, int delay) : size_(size), delay_(delay) {}
+
+    std::vector<Order> onSnapshot(const Snapshot& snapshot, const Portfolio&) override
+    {
+        std::vector<Order> orders;
+        if (seen_++ < delay_)
+            return orders;
+        if (bought_.size() < snapshot.bars.size())
+            bought_.resize(snapshot.bars.size(), false);
+        for (std::size_t a = 0; a < snapshot.bars.size(); ++a)
+            if (snapshot.bars[a] && !bought_[a])
+            {
+                bought_[a] = true;
+                orders.push_back(openOrder(Direction::Long, static_cast<double>(size_), std::nullopt, std::nullopt, static_cast<int>(a)));
+            }
+        return orders;
+    }
+
+private:
+    int size_;
+    int delay_;
+    int seen_{0};
+    std::vector<bool> bought_;
+};
+
+inline void registerHoldEach(StrategyRegistry& registry)
+{
+    StrategyInfo info;
+    info.name = "hold_each";
+    info.description = "test strategy for several assets";
+    info.params = {{"size", 1, 1, 4, true, "units bought of each asset"}, {"delay", 0, 0, 3, true, "snapshots to wait"}};
+    registry.addMulti(info, [](const NamedParams& p)
+    {
+        return std::make_unique<HoldEach>(static_cast<int>(p.at("size")), static_cast<int>(p.at("delay")));
+    });
 }

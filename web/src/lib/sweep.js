@@ -1,3 +1,5 @@
+import { datasetsOf } from './portfolio.js';
+
 // Everything the density sweep screens need that is not drawing: checking the axes as you type (the same rules the server
 // enforces, which checks again), the size of the grid, the request body, and turning a result into chart data.
 
@@ -94,7 +96,7 @@ export function buildSweepRequest(form) {
 }
 
 // Ideas tried on each dataset, from the run summaries: every cell of every sweep (real data and each copy) and every run.
-// A portfolio is one idea on each distinct dataset it uses. A record from before the count existed is one idea.
+// A portfolio is one idea on each distinct dataset it uses (every dataset of a multi-asset sleeve). A record from before the count existed is one idea.
 export function ideasByDataset(runs) {
   const totals = {};
   const add = (dataset, count) => {
@@ -102,7 +104,7 @@ export function ideasByDataset(runs) {
   };
   for (const r of runs) {
     if (r.kind === 'portfolio') {
-      for (const dataset of new Set((r.spec?.sleeves ?? []).map((s) => s.dataset))) add(dataset, 1);
+      for (const dataset of new Set((r.spec?.sleeves ?? []).flatMap(datasetsOf))) add(dataset, 1);
     } else {
       add(r.spec?.dataset, r.ideas ?? 1);
     }

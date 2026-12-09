@@ -65,7 +65,28 @@ void validatePortfolioSpec(const StrategyRegistry& registry, const std::string& 
         if (!std::isfinite(s.cash) || s.cash <= 0.0)
             throw std::invalid_argument("sleeve " + s.name + ": cash must be above 0");
         registry.resolveParams(s.strategy, s.params);           // known strategy, known parameters, inside the limits
-        resolveDataset(dataDir, s.dataset);
+        if (registry.isMultiAsset(s.strategy))
+        {
+            if (!s.dataset.empty())
+                throw std::invalid_argument("sleeve " + s.name + ": " + s.strategy + " trades several datasets: give datasets, not dataset");
+            if (s.datasets.empty())
+                throw std::invalid_argument("sleeve " + s.name + ": choose at least one dataset");
+            if (s.datasets.size() > kMaxSleeves)
+                throw std::invalid_argument("sleeve " + s.name + ": at most 50 datasets");
+            std::set<std::string> files;
+            for (const std::string& file : s.datasets)
+            {
+                if (!files.insert(file).second)
+                    throw std::invalid_argument("sleeve " + s.name + ": " + file + " is listed twice");
+                resolveDataset(dataDir, file);
+            }
+        }
+        else
+        {
+            if (!s.datasets.empty())
+                throw std::invalid_argument("sleeve " + s.name + ": " + s.strategy + " trades one dataset: give dataset, not datasets");
+            resolveDataset(dataDir, s.dataset);
+        }
         try
         {
             requireLayout(dataDir, s.layout);
@@ -92,27 +113,47 @@ PortfolioOutput runPortfolio(const StrategyRegistry& registry, const std::string
     PortfolioOutput out;
     out.spec = resolvePortfolioSpec(registry, request);
 
-    // One series per sleeve, its asset named after the sleeve.
+    // The sleeve's assets: one series for a single-asset sleeve, named after the sleeve; one per dataset for a multi-asset
+    // one, named "<sleeve>/<dataset>".
+    const auto loadAs = [&](const PortfolioSleeve& s, const std::string& dataset, const std::string& symbol) {
+        BarSeries bars = loadDataset(dataDir, dataset, s.layout);
+        if (bars.bars.empty())
+            throw std::runtime_error("dataset has no bars: " + dataset);
+        bars.symbol = symbol;
+        return bars;
+    };
     std::vector<BarSeries> series;
+    std::vector<std::vector<std::string>> symbolsOf;        // per sleeve
     for (const PortfolioSleeve& s : out.spec.sleeves)
     {
-        BarSeries bars = loadDataset(dataDir, s.dataset, s.layout);
-        if (bars.bars.empty())
-            throw std::runtime_error("dataset has no bars: " + s.dataset);
-        bars.symbol = s.name;
-        series.push_back(std::move(bars));
+        symbolsOf.emplace_back();
+        if (registry.isMultiAsset(s.strategy))
+            for (const std::string& dataset : s.datasets)
+            {
+                symbolsOf.back().push_back(s.name + "/" + dataset);
+                series.push_back(loadAs(s, dataset, symbolsOf.back().back()));
+            }
+        else
+        {
+            symbolsOf.back().push_back(s.name);
+            series.push_back(loadAs(s, s.dataset, s.name));
+        }
     }
     AlignedData data = align(series);
     if (out.spec.commonPeriodOnly)
         data = trimToCommonStart(data);
 
     std::vector<Sleeve> sleeves;
-    for (const PortfolioSleeve& s : out.spec.sleeves)
+    for (std::size_t k = 0; k < out.spec.sleeves.size(); ++k)
     {
+        const PortfolioSleeve& s = out.spec.sleeves[k];
         Sleeve sleeve;
         sleeve.name = s.name;
-        sleeve.symbols = {s.name};
-        sleeve.strategy = std::make_unique<SingleAssetAdapter>(registry.create(s.strategy, s.params));
+        sleeve.symbols = symbolsOf[k];
+        if (registry.isMultiAsset(s.strategy))
+            sleeve.strategy = registry.createMulti(s.strategy, s.params);
+        else
+            sleeve.strategy = std::make_unique<SingleAssetAdapter>(registry.create(s.strategy, s.params));
         sleeve.cash = s.cash;
         sleeves.push_back(std::move(sleeve));
         out.totalCash += s.cash;
@@ -120,6 +161,7 @@ PortfolioOutput runPortfolio(const StrategyRegistry& registry, const std::string
 
     out.result = runSleeves(data, sleeves);
     out.metrics = computeSleeveMetrics(out.result, out.spec.periodsPerYear);
+    out.symbols = data.symbols;
     out.bars = data.snapshots.size();
     for (const Snapshot& snapshot : data.snapshots)
         out.timestamps.push_back(snapshot.timestamp);

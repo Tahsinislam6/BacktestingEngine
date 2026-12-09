@@ -9,6 +9,8 @@ export const MAX_NAME_LENGTH = 40;
 
 // A new sleeve. It starts on the first dataset and strategy (or the ones given) with default parameters, named after its
 // dataset ("btc.v.txt" -> "BTC"), with a number added if that name is taken.
+// A sleeve with a multi-asset strategy trades the datasets in `datasets`; any other sleeve trades the one `dataset`. A sleeve keeps
+// both fields so that switching strategy does not lose the choice made for the other kind.
 export function newSleeve(strategies, datasets, usedNames, { dataset, strategy } = {}) {
   const chosenDataset = dataset ?? datasets[0] ?? '';
   const chosenStrategy = strategy ?? strategies[0]?.name ?? '';
@@ -18,6 +20,7 @@ export function newSleeve(strategies, datasets, usedNames, { dataset, strategy }
   return {
     name,
     dataset: chosenDataset,
+    datasets: chosenDataset ? [chosenDataset] : [],
     strategy: chosenStrategy,
     params: defaultParams(strategies.find((s) => s.name === chosenStrategy)),
     cash: '1000',
@@ -34,10 +37,14 @@ export function sleeveErrors(sleeve, strategies, otherNames) {
   else if (name.length > MAX_NAME_LENGTH) errors.name = `At most ${MAX_NAME_LENGTH} characters`;
   else if (otherNames.includes(name)) errors.name = 'This name is already used by another sleeve';
 
-  if (!sleeve.dataset) errors.dataset = 'Choose a dataset';
-
   const strategy = strategies.find((s) => s.name === sleeve.strategy);
   if (!strategy) errors.strategy = 'Choose a strategy';
+
+  if (strategy?.multiAsset) {
+    if (!sleeve.datasets || sleeve.datasets.length === 0) errors.datasets = 'Choose at least one dataset';
+  } else if (!sleeve.dataset) {
+    errors.dataset = 'Choose a dataset';
+  }
 
   const cash = Number(sleeve.cash);
   if (String(sleeve.cash).trim() === '' || !Number.isFinite(cash) || cash <= 0) errors.cash = 'Must be above 0';
@@ -72,13 +79,32 @@ export function totalCash(sleeves) {
   return total;
 }
 
-// The body of POST /api/portfolios from the form's values (text) with numbers where numbers belong.
-export function buildPortfolioRequest({ sleeves, commonPeriodOnly, periodsPerYear }) {
+// The datasets a sleeve of a run's spec uses: its list, or its one dataset.
+export function datasetsOf(sleeve) {
+  if (sleeve.datasets && sleeve.datasets.length > 0) return sleeve.datasets;
+  return sleeve.dataset ? [sleeve.dataset] : [];
+}
+
+// Whether any sleeve of a spec trades several datasets with one strategy.
+export function hasMultiAsset(spec) {
+  return (spec?.sleeves ?? []).some((s) => s.datasets && s.datasets.length > 0);
+}
+
+// The name of the asset a trade of a portfolio result was on ("" if the result does not say).
+export function assetName(result, trade) {
+  return result?.assets?.[trade.asset] ?? '';
+}
+
+// The body of POST /api/portfolios from the form's values (text) with numbers where numbers belong. A sleeve whose strategy
+// is multi-asset sends `datasets`; any other sends `dataset`.
+export function buildPortfolioRequest({ sleeves, commonPeriodOnly, periodsPerYear, strategies = [] }) {
   return {
     sleeves: sleeves.map((s) => {
       const params = {};
       for (const [name, text] of Object.entries(s.params)) params[name] = Number(text);
-      return { name: s.name.trim(), dataset: s.dataset, strategy: s.strategy, params, cash: Number(s.cash), layout: s.layout || 'auto' };
+      const multi = strategies.find((x) => x.name === s.strategy)?.multiAsset;
+      const which = multi ? { datasets: [...(s.datasets ?? [])] } : { dataset: s.dataset };
+      return { name: s.name.trim(), ...which, strategy: s.strategy, params, cash: Number(s.cash), layout: s.layout || 'auto' };
     }),
     commonPeriodOnly: !!commonPeriodOnly,
     periodsPerYear: Number(periodsPerYear),
@@ -93,7 +119,7 @@ export function summaryRows(result) {
     trades: m.trades, winRate: m.winRate,
   });
   return [
-    ...result.sleeves.map((s) => row(s.name, s.dataset, s.strategy, s.cash, s.finalEquity, s.metrics, false)),
+    ...result.sleeves.map((s) => row(s.name, datasetsOf(s).join(', '), s.strategy, s.cash, s.finalEquity, s.metrics, false)),
     row('PORTFOLIO', '', '', result.combined.cash, result.combined.finalEquity, result.combined.metrics, true),
   ];
 }

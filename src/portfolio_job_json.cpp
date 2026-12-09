@@ -77,11 +77,25 @@ PortfolioSpec portfolioSpecFromJson(const json& request)
     {
         if (!s.is_object())
             throw std::invalid_argument("each sleeve must be an object");
-        onlyKeys(s, {"name", "dataset", "strategy", "params", "cash", "layout"}, "a sleeve");
+        onlyKeys(s, {"name", "dataset", "datasets", "strategy", "params", "cash", "layout"}, "a sleeve");
 
         PortfolioSleeve sleeve;
         sleeve.name = text(s, "name");
-        sleeve.dataset = text(s, "dataset");
+        if (!s.contains("dataset") && !s.contains("datasets"))
+            throw std::invalid_argument("a sleeve needs \"dataset\" (or \"datasets\" for a multi-asset strategy)");
+        if (s.contains("dataset"))
+            sleeve.dataset = text(s, "dataset");
+        if (const auto it = s.find("datasets"); it != s.end())
+        {
+            if (!it->is_array())
+                throw std::invalid_argument("\"datasets\" must be a list");
+            for (const json& d : *it)
+            {
+                if (!d.is_string())
+                    throw std::invalid_argument("\"datasets\" must be a list of file names");
+                sleeve.datasets.push_back(d.get<std::string>());
+            }
+        }
         sleeve.strategy = text(s, "strategy");
         if (s.contains("layout"))
             sleeve.layout = text(s, "layout");
@@ -109,8 +123,13 @@ json toJson(const PortfolioSpec& spec)
 {
     json sleeves = json::array();
     for (const PortfolioSleeve& s : spec.sleeves)
-        sleeves.push_back({{"name", s.name}, {"dataset", s.dataset}, {"strategy", s.strategy},
-                           {"params", paramsJson(s.params)}, {"cash", s.cash}, {"layout", s.layout}});
+    {
+        json sleeve = {{"name", s.name}, {"dataset", s.dataset}, {"strategy", s.strategy},
+                       {"params", paramsJson(s.params)}, {"cash", s.cash}, {"layout", s.layout}};
+        if (!s.datasets.empty())
+            sleeve["datasets"] = s.datasets;
+        sleeves.push_back(sleeve);
+    }
     return {{"sleeves", sleeves}, {"commonPeriodOnly", spec.commonPeriodOnly}, {"periodsPerYear", spec.periodsPerYear}};
 }
 
@@ -122,6 +141,7 @@ json toJson(const PortfolioOutput& out)
     j["bars"] = out.bars;
     j["totalCash"] = out.totalCash;
     j["timestamps"] = out.timestamps;
+    j["assets"] = out.symbols;
     j["combined"] = {{"cash", out.totalCash}, {"finalEquity", out.result.combined.finalEquity},
                      {"equity", curveJson(out.result.combined.equityCurve)}, {"metrics", toJson(out.metrics.combined)}};
 
@@ -130,10 +150,13 @@ json toJson(const PortfolioOutput& out)
     {
         const SleeveRun& run = out.result.sleeves[k];
         const PortfolioSleeve& spec = out.spec.sleeves[k];
-        j["sleeves"].push_back({{"name", run.name}, {"dataset", spec.dataset}, {"strategy", spec.strategy},
-                                {"params", paramsJson(spec.params)}, {"cash", run.cash},
-                                {"finalEquity", run.result.finalEquity}, {"equity", curveJson(run.result.equityCurve)},
-                                {"metrics", toJson(out.metrics.sleeves[k].metrics)}});
+        json sleeve = {{"name", run.name}, {"dataset", spec.dataset}, {"strategy", spec.strategy},
+                       {"params", paramsJson(spec.params)}, {"cash", run.cash},
+                       {"finalEquity", run.result.finalEquity}, {"equity", curveJson(run.result.equityCurve)},
+                       {"metrics", toJson(out.metrics.sleeves[k].metrics)}};
+        if (!spec.datasets.empty())
+            sleeve["datasets"] = spec.datasets;
+        j["sleeves"].push_back(sleeve);
     }
 
     j["trades"] = json::array();

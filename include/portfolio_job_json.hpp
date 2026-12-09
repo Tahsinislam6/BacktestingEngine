@@ -9,12 +9,14 @@
 // The JSON side of the portfolio job.
 //
 // Request (POST /api/portfolios). Required: sleeves. Optional: commonPeriodOnly (false), periodsPerYear (260). Each sleeve:
-// name, dataset, strategy, cash (required) and params (optional). Any other key is an error, so a typo is never ignored.
+// name, strategy, cash (required), params (optional), and dataset (one file; a single-asset strategy) or datasets (a list of
+// files; a multi-asset strategy). Any other key is an error, so a typo is never ignored.
 //   {"sleeves": [{"name": "BTC", "dataset": "btc.v.txt", "strategy": "inertia_breakout",
 //                 "params": {"lookback": 35, "allowance": 5}, "cash": 3000}, ...],
 //    "commonPeriodOnly": false, "periodsPerYear": 365}
 //
 // Result: {"kind": "portfolio", "spec": {...as run...}, "bars", "totalCash", "timestamps": [...],
+//          "assets": [every asset's symbol; a trade's "asset" is an index into this list],
 //          "combined": {"cash", "finalEquity", "equity": [...], "metrics": {...}},
 //          "sleeves": [{"name", "dataset", "strategy", "params", "cash", "finalEquity", "equity": [...], "metrics": {...}}],
 //          "trades": [closed trades, each with "sleeve"], "openTrades": [... each with "sleeve"]}

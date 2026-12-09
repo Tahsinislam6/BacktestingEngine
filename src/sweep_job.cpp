@@ -114,6 +114,8 @@ void validateSweepSpec(const StrategyRegistry& registry, const std::string& data
 
     if (spec.axes.size() != 2)
         throw std::invalid_argument("a sweep needs exactly two axes");
+    if (info.multiAsset)
+        throw std::invalid_argument("strategy " + spec.strategy + " trades several datasets together and cannot be swept");
     std::set<std::string> swept;
     for (const AxisSpec& axis : spec.axes)
     {

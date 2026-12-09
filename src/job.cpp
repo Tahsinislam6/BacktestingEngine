@@ -60,6 +60,8 @@ void validateSpec(const StrategyRegistry& registry, const std::string& dataDir, 
     if (!std::isfinite(spec.periodsPerYear) || spec.periodsPerYear <= 0.0)
         throw std::invalid_argument("periodsPerYear must be above 0");
     registry.resolveParams(spec.strategy, spec.params);
+    if (registry.isMultiAsset(spec.strategy))
+        throw std::invalid_argument("strategy " + spec.strategy + " trades several datasets together: use a portfolio");
     resolveDataset(dataDir, spec.dataset);
     requireLayout(dataDir, spec.layout);
 }

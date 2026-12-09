@@ -6,7 +6,7 @@ engine as a library.
 
 Build: `cmake -S . -B build && cmake --build build`. Tests: `./build/engine_tests`.
 It is used through a local web app: a C++ server (`./build/server`, see below) and the page in `web/`. A private project
-adds its strategies with `registry.add(info, builder)` and calls `runServer`, so no strategy has to live here.
+adds its strategies with `registry.add(info, builder)` (one asset) or `registry.addMulti(info, builder)` (a `MultiStrategy` that ranks and weights several assets together) and calls `runServer`, so no strategy has to live here.
 
 ## The local server
 `./build/server <data folder> <runs folder> [--web <folder>] [--port <n>]` serves the API on `127.0.0.1` (this computer
@@ -86,8 +86,11 @@ history as the single runs (`kind: "sweep"`), reports its progress while it runs
 
 ## Portfolios
 `POST /api/portfolios` runs several sleeves side by side: `sleeves` is a list of
-`{name, dataset, strategy, params, cash}`; every sleeve is one dataset with its own strategy settings and its own bucket of
-cash, and nothing moves between sleeves. A sleeve's name must be unique; two sleeves may use the same dataset under
+`{name, dataset, strategy, params, cash}`; every sleeve has its own strategy settings and its own bucket of cash, and
+nothing moves between sleeves. A sleeve with a multi-asset strategy (`multiAsset: true` in `GET /api/strategies`) gives
+`datasets` (a list of file names, no repeats) instead of `dataset`; the strategy sees them in that order, they are called
+`<sleeve>/<dataset>` in the result's `assets` list (a trade's `asset` indexes it), and each counts as an idea tried. Single runs and sweeps refuse a
+multi-asset strategy. A sleeve's name must be unique; two sleeves may use the same dataset under
 different names. Options: `commonPeriodOnly` (start on the first day every asset has data, otherwise a late asset sits in
 cash and dilutes the result) and `periodsPerYear`. The result has the combined and per-sleeve equity curves, each sleeve's
 metrics against its own cash, the portfolio's against the sum of the cash, and the trades tagged with their sleeve. A
@@ -112,7 +115,7 @@ built when the engine is the top-level project.
 |---|---|
 | Bars and CSV loading | `bar.hpp`, `loader.*`, `timestamp.*` |
 | Aligned multi-asset data | `aligned.*` |
-| Orders, trades, portfolio | `order.hpp`, `trade.hpp`, `portfolio.*` |
+| Orders, trades, portfolio | `order.hpp`, `trade.hpp`, `portfolio.*`. `closeOrder(id)` closes a whole trade, `closePartOrder(id, quantity)` only part of it (the rest stays open under the same id) |
 | Strategy interface and runners | `strategy.hpp`, `backtester.*` (one asset), `multi_backtester.*` (many assets, spreads, swap) |
 | Sleeves (separate buckets of money) | `sleeve.*`: `runSleeves` gives each sleeve its own assets, strategy and cash, runs it alone and adds the results up; `computeSleeveMetrics` for each sleeve and the whole portfolio. `single_asset.*`: `SingleAssetAdapter` runs a one-asset `Strategy` inside a sleeve |
 | Swap (overnight interest) | `swap.*` |

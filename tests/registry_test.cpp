@@ -216,3 +216,96 @@ TEST(Registry, CreateRejectsBuilderThatReturnsNothing)
     registry.add(twoParamInfo(), [](const NamedParams&) { return std::unique_ptr<Strategy>(); });
     EXPECT_THROW(registry.create("demo", {}), std::runtime_error);
 }
+
+// ---------- strategies that trade several assets together ----------
+//
+//   addMulti(info, builder) registers a MultiStrategy (it sees every asset at once). It is listed next to the others with
+//   multiAsset = true (add() leaves it false). Names are shared: one name cannot be both kinds. addMulti checks everything
+//   add() does. createMulti() resolves the parameters and builds one; create() on a multi-asset strategy and createMulti() on
+//   a single-asset one are std::invalid_argument, and isMultiAsset() says which kind a name is.
+
+namespace
+{
+class NullMulti : public MultiStrategy
+{
+public:
+    std::vector<Order> onSnapshot(const Snapshot&, const Portfolio&) override { return {}; }
+};
+
+MultiStrategyBuilder nullMultiBuilder()
+{
+    return [](const NamedParams&) { return std::make_unique<NullMulti>(); };
+}
+}
+
+TEST(Registry, AMultiAssetStrategyIsListedAndMarked)
+{
+    StrategyRegistry registry;
+    registry.add(twoParamInfo(), nullBuilder());
+    StrategyInfo multi = twoParamInfo();
+    multi.name = "basket";
+    registry.addMulti(multi, nullMultiBuilder());
+
+    ASSERT_EQ(registry.list().size(), 2u);
+    EXPECT_FALSE(registry.list()[0].multiAsset);
+    EXPECT_TRUE(registry.list()[1].multiAsset);
+    EXPECT_TRUE(registry.has("basket"));
+    EXPECT_FALSE(registry.isMultiAsset("demo"));
+    EXPECT_TRUE(registry.isMultiAsset("basket"));
+    EXPECT_THROW(registry.isMultiAsset("nope"), std::invalid_argument);
+}
+
+TEST(Registry, CreateMultiBuildsWithTheResolvedParameters)
+{
+    StrategyRegistry registry;
+    NamedParams seen;
+    registry.addMulti(twoParamInfo(), [&](const NamedParams& p) { seen = p; return std::make_unique<NullMulti>(); });
+
+    EXPECT_NE(registry.createMulti("demo", {{"lookback", 50}}), nullptr);
+
+    EXPECT_DOUBLE_EQ(seen.at("lookback"), 50);
+    EXPECT_DOUBLE_EQ(seen.at("fraction"), 0.5);                  // the default fills the rest
+    EXPECT_THROW(registry.createMulti("demo", {{"lookback", 1}}), std::invalid_argument);       // below its limit
+}
+
+TEST(Registry, TheTwoKindsCannotBeMixedUp)
+{
+    StrategyRegistry registry;
+    registry.add(twoParamInfo(), nullBuilder());
+    StrategyInfo multi = twoParamInfo();
+    multi.name = "basket";
+    registry.addMulti(multi, nullMultiBuilder());
+
+    EXPECT_THROW(registry.create("basket", {}), std::invalid_argument);          // needs several datasets
+    EXPECT_THROW(registry.createMulti("demo", {}), std::invalid_argument);       // trades one asset
+    EXPECT_THROW(registry.createMulti("nope", {}), std::invalid_argument);
+}
+
+TEST(Registry, ANameCannotBeBothKinds)
+{
+    StrategyRegistry registry;
+    registry.add(twoParamInfo(), nullBuilder());
+
+    EXPECT_THROW(registry.addMulti(twoParamInfo(), nullMultiBuilder()), std::invalid_argument);
+
+    StrategyInfo multi = twoParamInfo();
+    multi.name = "basket";
+    registry.addMulti(multi, nullMultiBuilder());
+    EXPECT_THROW(registry.add(multi, nullBuilder()), std::invalid_argument);
+    EXPECT_THROW(registry.addMulti(multi, nullMultiBuilder()), std::invalid_argument);
+}
+
+TEST(Registry, AddMultiChecksTheSameThingsAsAdd)
+{
+    StrategyRegistry registry;
+    StrategyInfo info = twoParamInfo();
+
+    EXPECT_THROW(registry.addMulti(info, nullptr), std::invalid_argument);
+    StrategyInfo unnamed = info;
+    unnamed.name = "";
+    EXPECT_THROW(registry.addMulti(unnamed, nullMultiBuilder()), std::invalid_argument);
+    StrategyInfo badDefault = info;
+    badDefault.params[0].defaultValue = 9999;
+    EXPECT_THROW(registry.addMulti(badDefault, nullMultiBuilder()), std::invalid_argument);
+    EXPECT_TRUE(registry.list().empty());
+}

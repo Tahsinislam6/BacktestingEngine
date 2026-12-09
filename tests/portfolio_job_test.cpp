@@ -11,8 +11,10 @@
 
 #include "backtester.hpp"
 #include "job.hpp"
+#include "job_json.hpp"
 #include "portfolio_job.hpp"
 #include "portfolio_job_json.hpp"
+#include "sweep_job.hpp"
 #include "test_strategies.hpp"
 
 namespace fs = std::filesystem;
@@ -48,6 +50,7 @@ protected:
         std::ofstream(dir_ / "empty.csv") << "timestamp,open,high,low,close\n";
         registerScaledHold(registry_);
         registerRoundTrip(registry_);
+        registerHoldEach(registry_);
     }
     void TearDown() override { fs::remove_all(dir_); }
 
@@ -397,4 +400,191 @@ TEST_F(PortfolioJobTest, EachSleeveUsesItsOwnLayout)
     EXPECT_THROW(run(p), std::exception);
     p.sleeves[1] = {"flat", "simple.csv", "scaled_hold", {{"size", 1}, {"delay", 0}}, 500, "simple"};
     EXPECT_NO_THROW(run(p));                             // a Stooq sleeve and a simple sleeve in one portfolio
+}
+
+// ---------- a sleeve with several datasets and a multi-asset strategy ----------
+//
+//   A sleeve whose strategy is multi-asset names its datasets (`datasets`, 1 to 50, no repeats, all read with the sleeve's
+//   layout) and leaves `dataset` empty; a single-asset sleeve names one `dataset` and leaves `datasets` empty. The strategy sees
+//   the sleeve's assets in the order of `datasets`; they are called "<sleeve>/<dataset>" (a single-asset sleeve's one asset
+//   is still called after the sleeve). Everything else (cash, metrics, trades tagged with the sleeve) works as before, and
+//   the result lists every asset's symbol in `assets` / PortfolioOutput::symbols, which a trade's "asset" indexes.
+//
+// Worked example, hold_each size 1 on up.txt (closes 100..150 on days 1..6) and late.txt (130, 140, 150 on days 4..6), cash 1000:
+//   up is bought on day 1 at 100, late on day 4 at 130:  equity 1000, 1010, 1020, 1030, 1050, 1070.
+
+namespace
+{
+PortfolioSleeve mixSleeve(double cash = 1000)
+{
+    PortfolioSleeve s;
+    s.name = "mix";
+    s.strategy = "hold_each";
+    s.params = {{"size", 1}};
+    s.cash = cash;
+    s.datasets = {"up.txt", "late.txt"};
+    return s;
+}
+}
+
+TEST_F(PortfolioJobTest, ASleeveCanTradeSeveralDatasetsWithOneMultiAssetStrategy)
+{
+    PortfolioSpec p;
+    p.sleeves = {mixSleeve()};
+
+    const PortfolioOutput out = run(p);
+
+    const double expected[] = {1000, 1010, 1020, 1030, 1050, 1070};
+    ASSERT_EQ(out.result.sleeves.size(), 1u);
+    ASSERT_EQ(out.result.sleeves[0].result.equityCurve.size(), 6u);
+    for (int i = 0; i < 6; ++i)
+        EXPECT_NEAR(out.result.sleeves[0].result.equityCurve[i], expected[i], 1e-9) << "bar " << i;
+    EXPECT_NEAR(out.result.combined.finalEquity, 1070, 1e-9);
+    EXPECT_EQ(out.symbols, (std::vector<std::string>{"mix/up.txt", "mix/late.txt"}));
+    EXPECT_EQ(out.result.sleeves[0].symbols, out.symbols);
+    EXPECT_DOUBLE_EQ(out.totalCash, 1000);
+}
+
+TEST_F(PortfolioJobTest, ASingleAndAMultiAssetSleeveAddUp)
+{
+    PortfolioSpec p = spec();
+    p.sleeves.resize(1);                       // "up": 2 units from the first bar, final 1100 on 1000
+    p.sleeves.push_back(mixSleeve());          // final 1070 on 1000
+
+    const PortfolioOutput out = run(p);
+
+    EXPECT_NEAR(out.result.combined.finalEquity, 1100 + 1070, 1e-9);
+    EXPECT_DOUBLE_EQ(out.totalCash, 2000);
+    EXPECT_EQ(out.symbols, (std::vector<std::string>{"up", "mix/up.txt", "mix/late.txt"}));
+    ASSERT_EQ(out.result.combined.openTrades.size(), 3u);
+    EXPECT_EQ(out.result.openTradeSleeve[0], "up");
+    EXPECT_EQ(out.result.openTradeSleeve[2], "mix");
+    EXPECT_EQ(out.result.combined.openTrades[2].asset, 2);                  // mix/late.txt
+}
+
+TEST_F(PortfolioJobTest, TheSameDatasetCanBeInTwoMultiAssetSleeves)
+{
+    PortfolioSpec p;
+    PortfolioSleeve other = mixSleeve();
+    other.name = "mix2";
+    p.sleeves = {mixSleeve(), other};
+
+    const PortfolioOutput out = run(p);
+
+    EXPECT_NEAR(out.result.combined.finalEquity, 2 * 1070, 1e-9);
+    EXPECT_EQ(out.symbols.size(), 4u);
+}
+
+TEST_F(PortfolioJobTest, RefusesBadMultiAssetSleeves)
+{
+    auto bad = [&](const std::function<void(PortfolioSleeve&)>& change) {
+        PortfolioSpec p;
+        p.sleeves = {mixSleeve()};
+        change(p.sleeves[0]);
+        EXPECT_THROW(validatePortfolioSpec(registry_, dir(), p), std::invalid_argument);
+        EXPECT_THROW(run(p), std::invalid_argument);
+    };
+    bad([](PortfolioSleeve& s) { s.datasets.clear(); });                                   // needs datasets
+    bad([](PortfolioSleeve& s) { s.dataset = "up.txt"; });                                 // and not a dataset as well
+    bad([](PortfolioSleeve& s) { s.datasets = {"up.txt", "up.txt"}; });                    // no repeats
+    bad([](PortfolioSleeve& s) { s.datasets = {"up.txt", "missing.txt"}; });
+    bad([](PortfolioSleeve& s) { s.datasets = {"up.txt", "../down.txt"}; });
+    bad([](PortfolioSleeve& s) { s.layout = "nope"; });
+    bad([](PortfolioSleeve& s) { s.params = {{"size", 9}}; });
+    bad([](PortfolioSleeve& s) { s.datasets.assign(51, "up.txt"); });
+    bad([](PortfolioSleeve& s) { s.datasets.clear(); for (int i = 0; i < 51; ++i) s.datasets.push_back("d" + std::to_string(i)); });
+
+    // A single-asset sleeve must not have a list.
+    PortfolioSpec p = spec();
+    p.sleeves[0].datasets = {"up.txt"};
+    EXPECT_THROW(validatePortfolioSpec(registry_, dir(), p), std::invalid_argument);
+    p = spec();
+    p.sleeves[0].dataset = "";
+    EXPECT_THROW(validatePortfolioSpec(registry_, dir(), p), std::invalid_argument);
+}
+
+TEST_F(PortfolioJobTest, OneAssetAloneIsAFineMultiAssetSleeve)
+{
+    PortfolioSpec p;
+    p.sleeves = {mixSleeve()};
+    p.sleeves[0].datasets = {"up.txt"};
+
+    EXPECT_NEAR(run(p).result.combined.finalEquity, 1050, 1e-9);        // 1000 + (150 - 100)
+}
+
+TEST_F(PortfolioJobTest, TheSingleAssetScreensRefuseAMultiAssetStrategy)
+{
+    RunSpec r;
+    r.strategy = "hold_each";
+    r.dataset = "up.txt";
+    EXPECT_THROW(validateSpec(registry_, dir(), r), std::invalid_argument);
+
+    SweepSpec s;
+    s.strategy = "hold_each";
+    s.dataset = "up.txt";
+    s.axes = {{"delay", 0, 2, 1}, {"size", 1, 2, 1}};
+    s.metric = "total-return";
+    s.threshold = 0.055;
+    s.radius = 1;
+    s.minTrades = 0;
+    s.nullRuns = 3;
+    s.block = 1;
+    s.cash = 1000;
+    s.note = "pass rule";
+    EXPECT_THROW(validateSweepSpec(registry_, dir(), s), std::invalid_argument);
+
+    s.strategy = "scaled_hold";                      // the same request is fine for a single-asset strategy
+    EXPECT_NO_THROW(validateSweepSpec(registry_, dir(), s));
+}
+
+TEST(PortfolioJson, ReadsDatasetsAndDatasetIsOptional)
+{
+    const PortfolioSpec p = portfolioSpecFromJson(json::parse(R"({"sleeves": [
+        {"name": "mix", "datasets": ["a.txt", "b.txt"], "strategy": "hold_each", "cash": 1000}]})"));
+
+    ASSERT_EQ(p.sleeves.size(), 1u);
+    EXPECT_EQ(p.sleeves[0].dataset, "");
+    EXPECT_EQ(p.sleeves[0].datasets, (std::vector<std::string>{"a.txt", "b.txt"}));
+    EXPECT_THROW(portfolioSpecFromJson(json::parse(R"({"sleeves": [
+        {"name": "m", "datasets": "a.txt", "strategy": "s", "cash": 1}]})")), std::invalid_argument);
+    EXPECT_THROW(portfolioSpecFromJson(json::parse(R"({"sleeves": [
+        {"name": "m", "datasets": [1], "strategy": "s", "cash": 1}]})")), std::invalid_argument);
+    EXPECT_THROW(portfolioSpecFromJson(json::parse(R"({"sleeves": [
+        {"name": "m", "strategy": "s", "cash": 1}]})")), std::invalid_argument);                 // neither dataset nor datasets
+}
+
+TEST_F(PortfolioJobTest, ResultJsonCarriesTheDatasetsAndTheAssetNames)
+{
+    const json request = json::parse(R"({"sleeves": [
+        {"name": "mix", "datasets": ["up.txt", "late.txt"], "strategy": "hold_each", "cash": 1000}]})");
+
+    const json doc = json::parse(runPortfolioJson(registry_, dir(), request.dump()));
+
+    EXPECT_EQ(doc.at("assets"), json::parse(R"(["mix/up.txt","mix/late.txt"])"));
+    EXPECT_EQ(doc.at("spec").at("sleeves")[0].at("datasets"), json::parse(R"(["up.txt","late.txt"])"));
+    EXPECT_EQ(doc.at("sleeves")[0].at("datasets"), json::parse(R"(["up.txt","late.txt"])"));
+    EXPECT_EQ(doc.at("openTrades")[1].at("asset").get<int>(), 1);
+    EXPECT_NEAR(doc.at("combined").at("finalEquity").get<double>(), 1070, 1e-9);
+}
+
+TEST_F(PortfolioJobTest, TheStrategyListSaysWhichStrategiesTradeSeveralDatasets)
+{
+    const json list = strategiesToJson(registry_);
+
+    bool sawMulti = false, sawSingle = false;
+    for (const json& item : list)
+    {
+        if (item.at("name") == "hold_each")
+        {
+            sawMulti = true;
+            EXPECT_TRUE(item.at("multiAsset").get<bool>());
+        }
+        if (item.at("name") == "scaled_hold")
+        {
+            sawSingle = true;
+            EXPECT_FALSE(item.at("multiAsset").get<bool>());
+        }
+    }
+    EXPECT_TRUE(sawMulti);
+    EXPECT_TRUE(sawSingle);
 }

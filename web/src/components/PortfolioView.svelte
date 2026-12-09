@@ -4,7 +4,7 @@
   import TradesTable from './TradesTable.svelte';
   import CancelButton from './CancelButton.svelte';
   import { whenText, num, pct } from '../lib/format.js';
-  import { summaryRows } from '../lib/portfolio.js';
+  import { summaryRows, hasMultiAsset } from '../lib/portfolio.js';
 
   let { run } = $props();
 
@@ -61,7 +61,7 @@
     </div>
 
     <PortfolioChart {result} />
-    <TradesTable trades={result.trades} openTrades={result.openTrades} showSleeve />
+    <TradesTable trades={result.trades} openTrades={result.openTrades} showSleeve assets={hasMultiAsset(spec) ? result.assets : null} />
   {/if}
 </div>
 

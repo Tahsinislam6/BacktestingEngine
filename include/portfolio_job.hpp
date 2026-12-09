@@ -8,11 +8,13 @@
 #include "registry.hpp"
 #include "sleeve.hpp"
 
-// A portfolio job: several sleeves side by side, each one asset (a dataset) with its own strategy, settings and bucket of
-// cash. Nothing moves between sleeves.
+// A portfolio job: several sleeves side by side, each one with its own strategy, settings and bucket of cash. A sleeve is
+// one asset (a dataset) with a single-asset strategy, or several assets (`datasets`) with a multi-asset strategy that
+// ranks and weights them together. Nothing moves between sleeves.
 //
-//  - A sleeve's name is also its asset's symbol, so two sleeves may use the same dataset under different names (two
-//    strategies on one asset, say). Names are unique.
+//  - A single-asset sleeve's name is also its asset's symbol, so two sleeves may use the same dataset under different names
+//    (two strategies on one asset, say). Names are unique. The assets of a multi-asset sleeve are called
+//    "<sleeve>/<dataset>".
 //  - Each sleeve is judged against its own cash; the portfolio against the sum of the cash, on the sum of the curves.
 //  - commonPeriodOnly starts everything on the first day every asset has data; otherwise an asset whose data starts years
 //    later sits in cash until then and dilutes the portfolio.
@@ -21,11 +23,13 @@
 struct PortfolioSleeve
 {
     std::string name;               // 1 to 40 characters, not blank, unique among the sleeves
-    std::string dataset;            // a file name in the data folder
+    std::string dataset;            // a file name in the data folder; empty for a multi-asset strategy
     std::string strategy;
     NamedParams params;             // may be partial; defaults fill the rest
     double cash{};                  // this sleeve's own starting cash, above 0
-    std::string layout{"auto"};     // how this sleeve's dataset file is read: a name from listLayouts (layouts.hpp)
+    std::string layout{"auto"};     // how this sleeve's dataset file(s) are read: a name from listLayouts (layouts.hpp)
+    std::vector<std::string> datasets;     // a multi-asset strategy's files: 1 to 50, no repeats, in the order the strategy sees
+                                           // its assets; empty (and `dataset` used) for a single-asset strategy
 };
 
 struct PortfolioSpec
@@ -40,6 +44,7 @@ struct PortfolioOutput
     PortfolioSpec spec;                         // as run: every sleeve's params are complete
     std::size_t bars{};                         // snapshots in the period that was run
     std::vector<std::int64_t> timestamps;       // one per snapshot
+    std::vector<std::string> symbols;           // every asset of the run, the numbering of a trade's "asset"
     double totalCash{};
     SleeveResult result;                        // each sleeve, and the whole portfolio
     PortfolioMetrics metrics;

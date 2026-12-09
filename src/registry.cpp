@@ -4,13 +4,13 @@
 #include <set>
 #include <stdexcept>
 
-void StrategyRegistry::add(StrategyInfo info, StrategyBuilder builder)
+void StrategyRegistry::check(const StrategyInfo& info, bool hasBuilder) const
 {
     if (info.name.empty())
         throw std::invalid_argument("strategy name is empty");
     if (has(info.name))
         throw std::invalid_argument("strategy already registered: " + info.name);
-    if (!builder)
+    if (!hasBuilder)
         throw std::invalid_argument("strategy " + info.name + " has no builder");
 
     std::set<std::string> seen;
@@ -27,9 +27,24 @@ void StrategyRegistry::add(StrategyInfo info, StrategyBuilder builder)
         if (p.defaultValue < p.min || p.defaultValue > p.max)
             throw std::invalid_argument("parameter " + p.name + " has a default outside min..max");
     }
+}
 
+void StrategyRegistry::add(StrategyInfo info, StrategyBuilder builder)
+{
+    check(info, static_cast<bool>(builder));
+    info.multiAsset = false;
     infos_.push_back(std::move(info));
     builders_.push_back(std::move(builder));
+    multiBuilders_.emplace_back();
+}
+
+void StrategyRegistry::addMulti(StrategyInfo info, MultiStrategyBuilder builder)
+{
+    check(info, static_cast<bool>(builder));
+    info.multiAsset = true;
+    infos_.push_back(std::move(info));
+    builders_.emplace_back();
+    multiBuilders_.push_back(std::move(builder));
 }
 
 bool StrategyRegistry::has(const std::string& name) const
@@ -38,6 +53,11 @@ bool StrategyRegistry::has(const std::string& name) const
         if (info.name == name)
             return true;
     return false;
+}
+
+bool StrategyRegistry::isMultiAsset(const std::string& name) const
+{
+    return find(name).multiAsset;
 }
 
 const StrategyInfo& StrategyRegistry::find(const std::string& name) const
@@ -85,7 +105,26 @@ std::unique_ptr<Strategy> StrategyRegistry::create(const std::string& strategy, 
     {
         if (infos_[i].name != strategy)
             continue;
+        if (infos_[i].multiAsset)
+            throw std::invalid_argument("strategy " + strategy + " trades several datasets together: use it in a portfolio sleeve with datasets");
         std::unique_ptr<Strategy> made = builders_[i](full);
+        if (!made)
+            throw std::runtime_error("the builder of " + strategy + " returned no strategy");
+        return made;
+    }
+    throw std::invalid_argument("unknown strategy: " + strategy);   // unreachable: resolveParams already checked
+}
+
+std::unique_ptr<MultiStrategy> StrategyRegistry::createMulti(const std::string& strategy, const NamedParams& given) const
+{
+    const NamedParams full = resolveParams(strategy, given);
+    for (std::size_t i = 0; i < infos_.size(); ++i)
+    {
+        if (infos_[i].name != strategy)
+            continue;
+        if (!infos_[i].multiAsset)
+            throw std::invalid_argument("strategy " + strategy + " trades one dataset: it is not a multi-asset strategy");
+        std::unique_ptr<MultiStrategy> made = multiBuilders_[i](full);
         if (!made)
             throw std::runtime_error("the builder of " + strategy + " returned no strategy");
         return made;

@@ -97,6 +97,8 @@ TEST_F(ApiTest, StrategiesListsTheSchemas)
     EXPECT_EQ(doc[0].at("params")[0].at("name"), "fraction");
     EXPECT_EQ(doc[1].at("name"), "scaled_hold");
     EXPECT_EQ(doc[1].at("params").size(), 2u);
+    EXPECT_FALSE(doc[0].at("multiAsset").get<bool>());              // both trade one dataset at a time
+    EXPECT_FALSE(doc[1].at("multiAsset").get<bool>());
 }
 
 TEST_F(ApiTest, DatasetsListsTheFileNames)

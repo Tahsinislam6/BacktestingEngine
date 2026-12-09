@@ -21,6 +21,14 @@
 
   const specOf = (sleeve) => strategies.find((s) => s.name === sleeve.strategy);
 
+  // Ticks or unticks one dataset of a multi-asset sleeve, keeping the order of the dataset list.
+  function toggle(sleeve, name, on) {
+    const chosen = new Set(sleeve.datasets);
+    if (on) chosen.add(name);
+    else chosen.delete(name);
+    sleeve.datasets = datasets.filter((d) => chosen.has(d));
+  }
+
   function add() {
     sleeves.push(newSleeve(strategies, datasets, sleeves.map((s) => s.name)));
   }
@@ -48,7 +56,7 @@
     busy = true;
     error = '';
     try {
-      await onsubmit(buildPortfolioRequest({ sleeves, commonPeriodOnly, periodsPerYear }));
+      await onsubmit(buildPortfolioRequest({ sleeves, commonPeriodOnly, periodsPerYear, strategies }));
     } catch (e) {
       error = e.message;
     } finally {
@@ -59,7 +67,7 @@
 
 <form class="panel" onsubmit={run}>
   <h2>Portfolio</h2>
-  <p class="hint first">Each sleeve is one dataset with its own strategy, settings and cash. Nothing moves between sleeves.</p>
+  <p class="hint first">Each sleeve has its own strategy, settings and cash: one dataset, or several datasets for a strategy that ranks them together. Nothing moves between sleeves.</p>
 
   {#each sleeves as sleeve, i (i)}
     <div class="sleeve">
@@ -71,8 +79,18 @@
 
       <div class="row">
         <div class="field">
-          <label for={'p-ds-' + i}>Dataset</label>
-          <select id={'p-ds-' + i} bind:value={sleeve.dataset}>{#each datasets as name}<option value={name}>{name}</option>{/each}</select>
+          {#if specOf(sleeve)?.multiAsset}
+            <span class="label" id={'p-ds-' + i}>Datasets <span class="muted">({sleeve.datasets.length} chosen)</span></span>
+            <div class="datasets" role="group" aria-labelledby={'p-ds-' + i}>
+              {#each datasets as name}
+                <label class="check"><input type="checkbox" checked={sleeve.datasets.includes(name)} onchange={(e) => toggle(sleeve, name, e.currentTarget.checked)} /> {name}</label>
+              {/each}
+            </div>
+            {#if errors[i]?.datasets}<p class="hint bad">{errors[i].datasets}</p>{/if}
+          {:else}
+            <label for={'p-ds-' + i}>Dataset</label>
+            <select id={'p-ds-' + i} bind:value={sleeve.dataset}>{#each datasets as name}<option value={name}>{name}</option>{/each}</select>
+          {/if}
           <label for={'p-lo-' + i}>Layout</label>
           <LayoutSelect id={'p-lo-' + i} {layouts} bind:value={sleeve.layout} showHint={false} />
         </div>
@@ -136,6 +154,8 @@
   .x:hover:not(:disabled) { color: var(--bad); border-color: var(--bad); }
   .check { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--text); font-size: 13px; cursor: pointer; }
   .check input { width: auto; }
+  .datasets { display: flex; flex-direction: column; gap: 4px; max-height: 160px; overflow-y: auto; padding: 8px; border: 1px solid var(--border); border-radius: var(--radius-small); }
+  .label { font-size: 12px; color: var(--muted); margin-bottom: 4px; }
   .hint.first { margin: -6px 0 0; }
   .size { padding: 10px 12px; border-radius: var(--radius-small); background: var(--panel-2); font-size: 13px; }
 </style>
