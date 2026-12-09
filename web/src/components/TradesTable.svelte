@@ -1,6 +1,5 @@
 <script>
   import { dateOf, num } from '../lib/format.js';
-  import { tradeKey } from '../lib/portfolio.js';
 
   // `assets`: the names of a portfolio's assets (a trade's `asset` is an index into it). Given, the table shows an Asset column.
   let { trades, openTrades, showSleeve = false, assets = null } = $props();
@@ -8,6 +7,7 @@
   const LIMIT = 200;
   let showAll = $state(false);
 
+  // Rows are keyed by position, not trade id: a partial close leaves several closed trades with the same id.
   // Newest first; the open trades (still running) go on top.
   const closedNewestFirst = $derived([...trades].reverse());
   const shown = $derived(showAll ? closedNewestFirst : closedNewestFirst.slice(0, LIMIT));
@@ -24,7 +24,7 @@
           <tr>{#if showSleeve}<th>Sleeve</th>{/if}{#if assets}<th>Asset</th>{/if}<th>Side</th><th>Entry</th><th>Exit</th><th class="r">Entry price</th><th class="r">Exit price</th><th class="r">P&amp;L</th><th>Reason</th></tr>
         </thead>
         <tbody>
-          {#each openTrades as t (tradeKey(t))}
+          {#each openTrades as t, i (i)}
             <tr>
               {#if showSleeve}<td>{t.sleeve}</td>{/if}
               {#if assets}<td>{assets[t.asset] ?? ''}</td>{/if}
@@ -37,7 +37,7 @@
               <td class="muted">still open</td>
             </tr>
           {/each}
-          {#each shown as t (tradeKey(t))}
+          {#each shown as t, i (i)}
             <tr>
               {#if showSleeve}<td>{t.sleeve}</td>{/if}
               {#if assets}<td>{assets[t.asset] ?? ''}</td>{/if}

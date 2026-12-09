@@ -128,8 +128,3 @@ export function summaryRows(result) {
 export function stackedSeries(result) {
   return result.sleeves.map((s) => ({ name: s.name, data: toPoints(result.timestamps, s.equity) }));
 }
-
-// A key for one trade in a list. Every sleeve numbers its own trades from 1, so the id alone repeats in a portfolio's list.
-export function tradeKey(trade) {
-  return `${trade.sleeve ?? ''}\u0000${trade.id}`;
-}

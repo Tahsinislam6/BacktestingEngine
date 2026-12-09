@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  newSleeve, sleeveErrors, portfolioError, totalCash, buildPortfolioRequest, summaryRows, stackedSeries, tradeKey, MAX_SLEEVES,
+  newSleeve, sleeveErrors, portfolioError, totalCash, buildPortfolioRequest, summaryRows, stackedSeries, MAX_SLEEVES,
   datasetsOf, assetName, hasMultiAsset,
 } from '../src/lib/portfolio.js';
 import { ideasByDataset } from '../src/lib/sweep.js';
@@ -157,23 +157,6 @@ describe('ideasByDataset with portfolios', () => {
 
 // Every sleeve numbers its own trades from 1, so a portfolio's trade list has repeated ids; a list drawn with the id as its
 // key would crash ("each_key_duplicate") the moment such a result arrived.
-describe('tradeKey', () => {
-  it('differs for the same trade id in different sleeves', () => {
-    expect(tradeKey({ id: 1, sleeve: 'BTC' })).not.toBe(tradeKey({ id: 1, sleeve: 'ETH' }));
-  });
-  it('is unique across a realistic portfolio trade list', () => {
-    const trades = [];
-    for (const sleeve of ['BTC', 'ETH', 'XRP']) for (let id = 1; id <= 50; id++) trades.push({ id, sleeve });
-    expect(new Set(trades.map(tradeKey)).size).toBe(trades.length);
-  });
-  it('still works for a single run, where trades have no sleeve', () => {
-    expect(tradeKey({ id: 7 })).toBe(tradeKey({ id: 7 }));
-    expect(tradeKey({ id: 7 })).not.toBe(tradeKey({ id: 8 }));
-  });
-  it('does not confuse a sleeve name that ends in digits', () => {
-    expect(tradeKey({ id: 11, sleeve: 'A' })).not.toBe(tradeKey({ id: 1, sleeve: 'A1' }));
-  });
-});
 
 describe('sleeves with a multi-asset strategy', () => {
   const withBasket = [...strategies, basket];
