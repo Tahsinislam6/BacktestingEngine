@@ -2,7 +2,6 @@
   import { onMount } from 'svelte';
   import { getStrategies, getDatasets, getLayouts, getRuns, getRun, postRun, postSweep, postPortfolio } from './lib/api.js';
   import { isActive, needsPolling } from './lib/status.js';
-  import { ideasByDataset } from './lib/sweep.js';
   import RunForm from './components/RunForm.svelte';
   import History from './components/History.svelte';
   import RunView from './components/RunView.svelte';
@@ -10,6 +9,7 @@
   import SweepView from './components/SweepView.svelte';
   import PortfolioForm from './components/PortfolioForm.svelte';
   import PortfolioView from './components/PortfolioView.svelte';
+  import ChartPage from './components/ChartPage.svelte';
 
   let strategies = $state([]);
   // The single run and the sweep trade one dataset, so they cannot use a strategy that trades several together.
@@ -20,18 +20,18 @@
   let selected = $state(null);
   let loadError = $state('');
   let ready = $state(false);
-  let mode = $state('run');           // which form is showing: 'run', 'sweep' or 'portfolio'
+  let mode = $state('run');           // what is showing: the form of 'run', 'sweep' or 'portfolio', or the 'charts' page
 
   // The buttons of the side bar; `icon` is the path of a 24 x 24 line drawing.
   const MODES = [
     { id: 'run', label: 'Run', title: 'Single run', icon: 'M7 5l12 7-12 7z' },
     { id: 'sweep', label: 'Sweep', title: 'Density sweep', icon: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z' },
     { id: 'portfolio', label: 'Portfolio', title: 'Portfolio', icon: 'M12 3l9 5-9 5-9-5zM3 13l9 5 9-5' },
+    { id: 'charts', label: 'Charts', title: 'Price charts', icon: 'M6 4v3M6 16v3M4 7h4v9H4zM14 3v3M14 14v5M12 6h4v8h-4zM20 8v2M20 16v3M18 10h4v6h-4z' },
   ];
   const KIND_NAMES = { sweep: 'Sweep', portfolio: 'Portfolio' };
 
-  const ideasTried = $derived(ideasByDataset(runs));
-  const ideasTotal = $derived(Object.values(ideasTried).reduce((a, b) => a + b, 0));
+  const ideasTotal = $derived(runs.reduce((sum, r) => sum + (r.ideas ?? 1), 0));
 
   async function refreshRuns() {
     runs = await getRuns();
@@ -114,7 +114,7 @@
     <header>
       <h1>
         <span class="muted">Backtest</span> <span class="muted">/</span>
-        {selected ? `${KIND_NAMES[selected.kind] ?? 'Run'} #${selected.id}` : 'New'}
+        {mode === 'charts' ? 'Charts' : selected ? `${KIND_NAMES[selected.kind] ?? 'Run'} #${selected.id}` : 'New'}
       </h1>
       <span class="muted small">{runs.length} {runs.length === 1 ? 'run' : 'runs'} logged · {ideasTotal.toLocaleString('en-US')} ideas tried</span>
     </header>
@@ -123,16 +123,19 @@
       <div class="error-box banner">{loadError}</div>
     {/if}
 
+    {#if mode === 'charts'}
+      <main class="wide"><ChartPage {datasets} {layouts} /></main>
+    {:else}
     <main>
       <aside>
       {#if mode === 'run'}
         <RunForm strategies={singleStrategies} {datasets} {layouts} onsubmit={submit} />
       {:else if mode === 'sweep'}
-        <SweepForm strategies={singleStrategies} {datasets} {layouts} {ideasTried} onsubmit={submitSweep} />
+        <SweepForm strategies={singleStrategies} {datasets} {layouts} onsubmit={submitSweep} />
       {:else}
         <PortfolioForm {strategies} {datasets} {layouts} onsubmit={submitPortfolio} />
       {/if}
-      <History {runs} selectedId={selected?.id} onselect={select} {ideasTried} />
+      <History {runs} selectedId={selected?.id} onselect={select} />
     </aside>
     <section>
       {#if selected && selected.kind === 'sweep'}
@@ -149,6 +152,7 @@
       {/if}
     </section>
     </main>
+    {/if}
   </div>
 </div>
 
@@ -171,6 +175,7 @@
   header h1 { font-size: 15px; }
   .banner { margin-bottom: 16px; }
   main { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 16px; align-items: start; }
+  main.wide { grid-template-columns: minmax(0, 1fr); }
   aside { display: flex; flex-direction: column; gap: 16px; }
   section { min-width: 0; }
   .empty { padding: 64px 24px; justify-content: center; text-align: center; }

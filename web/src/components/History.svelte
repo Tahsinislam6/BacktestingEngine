@@ -1,9 +1,7 @@
 <script>
-  import { pct, whenText, num } from '../lib/format.js';
+  import { pct, whenText } from '../lib/format.js';
 
-  let { runs, selectedId, onselect, ideasTried } = $props();
-
-  const datasetsTried = $derived(Object.entries(ideasTried ?? {}).sort((a, b) => a[0].localeCompare(b[0])));
+  let { runs, selectedId, onselect } = $props();
 </script>
 
 <div class="panel">
@@ -37,14 +35,6 @@
         </li>
       {/each}
     </ul>
-    {#if datasetsTried.length}
-      <div class="tried">
-        <span class="tried-title muted">Ideas tried per dataset</span>
-        {#each datasetsTried as [name, count]}
-          <div class="tried-row"><span class="muted">{name}</span><span class="mono">{num(count, 0)}</span></div>
-        {/each}
-      </div>
-    {/if}
   {/if}
 </div>
 
@@ -64,9 +54,6 @@
   .change.pos::before { content: '▲ '; font-size: 9px; }
   .change.neg::before { content: '▼ '; font-size: 9px; }
   .tag { font-size: 10px; color: var(--accent); background: rgba(255, 106, 61, 0.12); padding: 1px 7px; border-radius: 99px; margin-right: 6px; }
-  .tried { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
-  .tried-title { font-size: 12px; }
-  .tried-row { display: flex; justify-content: space-between; }
   .status { font-size: 12px; }
   .dot { width: 6px; height: 6px; border-radius: 50%; flex: none; background: var(--muted); }
   .dot.done { background: var(--good); }

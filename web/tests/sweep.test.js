@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   axisValues, axisError, defaultAxis, gridSize, sweepError, buildSweepRequest,
-  ideasByDataset, heatmapCells, histogram, METRICS,
+  heatmapCells, histogram, METRICS,
 } from '../src/lib/sweep.js';
 
 const lookback = { name: 'lookback', default: 35, min: 1, max: 500, integer: true };
@@ -133,19 +133,6 @@ describe('METRICS', () => {
       ['mar', 'cagr', 'sharpe', 'sortino', 'total-return', 'profit-factor', 'expectancy'],
     );
   });
-});
-
-describe('ideasByDataset', () => {
-  it('adds up the ideas tried on each dataset, counting a run as one', () => {
-    const runs = [
-      { spec: { dataset: 'btc.v.txt' }, ideas: 482400, kind: 'sweep' },
-      { spec: { dataset: 'btc.v.txt' }, ideas: 1, kind: 'run' },
-      { spec: { dataset: 'xrp.v.txt' }, ideas: 1100, kind: 'sweep' },
-      { spec: { dataset: 'xrp.v.txt' } },                       // an old record with no count is one idea
-    ];
-    expect(ideasByDataset(runs)).toEqual({ 'btc.v.txt': 482401, 'xrp.v.txt': 1101 });
-  });
-  it('is empty with no runs', () => expect(ideasByDataset([])).toEqual({}));
 });
 
 describe('heatmapCells', () => {

@@ -19,6 +19,8 @@ struct HttpResponse
 //
 //   GET  /api/strategies    200  the strategies with their parameter schemas
 //   GET  /api/datasets      200  ["file.txt", ...]
+//   POST /api/bars          200  {"dataset": "file.txt", "layout": "auto"}  ->  {dataset, timestamps, open, high, low, close, volume}
+//                                (one list per column, for the charts page; the layout is optional)
 //   POST /api/runs          202  {"id": "000001"}      the body is a run request (see job_json.hpp)
 //   POST /api/sweeps        202  {"id": "000002"}      a density sweep request (see sweep_job_json.hpp); the note is required
 //   POST /api/portfolios    202  {"id": "000003"}      a portfolio request (see portfolio_job_json.hpp)

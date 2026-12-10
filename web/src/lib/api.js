@@ -21,6 +21,9 @@ export const getStrategies = () => request('/api/strategies');
 export const getDatasets = () => request('/api/datasets');
 // The ways a data file can be read: [{name, builtin, description}], "auto" first.
 export const getLayouts = () => request('/api/layouts');
+// The bars of one dataset, read with a layout: {dataset, timestamps, open, high, low, close, volume}, one list per column.
+export const getBars = (dataset, layout = 'auto') =>
+  request('/api/bars', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ dataset, layout }) });
 export const getRuns = () => request('/api/runs');
 export const getRun = (id) => request(`/api/runs/${id}`);
 

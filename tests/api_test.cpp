@@ -108,6 +108,52 @@ TEST_F(ApiTest, DatasetsListsTheFileNames)
     EXPECT_EQ(json::parse(r.body), json::parse(R"(["six.txt","x.txt"])"));
 }
 
+TEST_F(ApiTest, BarsGivesTheColumnsOfADataset)
+{
+    const HttpResponse r = call("POST", "/api/bars", R"({"dataset": "six.txt"})");
+    ASSERT_EQ(r.status, 200);
+    const json doc = json::parse(r.body);
+    EXPECT_EQ(doc.at("dataset"), "six.txt");
+    ASSERT_EQ(doc.at("close").size(), 6u);
+    EXPECT_EQ(doc.at("close"), json::parse("[100,110,120,130,140,150]"));
+    EXPECT_EQ(doc.at("open"), doc.at("close"));                 // the test file has flat bars
+    EXPECT_EQ(doc.at("high"), doc.at("close"));
+    EXPECT_EQ(doc.at("low"), doc.at("close"));
+    EXPECT_EQ(doc.at("volume"), json::parse("[0,0,0,0,0,0]"));
+    ASSERT_EQ(doc.at("timestamps").size(), 6u);
+    EXPECT_EQ(doc.at("timestamps")[0], 1577836800000LL);        // 2020-01-01 00:00 UTC in milliseconds
+    EXPECT_EQ(doc.at("timestamps")[1], 1577923200000LL);
+}
+
+TEST_F(ApiTest, BarsReadsTheOtherDatasetToo)
+{
+    const json doc = json::parse(call("POST", "/api/bars", R"({"dataset": "x.txt", "layout": "stooq"})").body);
+    EXPECT_EQ(doc.at("close"), json::parse("[100,110]"));
+}
+
+TEST_F(ApiTest, BarsUsesTheLayoutItIsGiven)
+{
+    // x.txt is a Stooq file, so reading it as "simple" cannot find its columns
+    EXPECT_EQ(call("POST", "/api/bars", R"({"dataset": "x.txt", "layout": "simple"})").status, 400);
+}
+
+TEST_F(ApiTest, ABadBarsRequestIs400AndSaysWhy)
+{
+    for (const char* body : {"not json", "{}", R"({"dataset": ""})", R"({"dataset": 5})", R"({"dataset": "nothing.txt"})",
+                             R"({"dataset": "../secret.txt"})", R"({"dataset": "six.txt", "layout": "nope"})",
+                             R"({"dataset": "six.txt", "layout": 3})"})
+    {
+        const HttpResponse r = call("POST", "/api/bars", body);
+        EXPECT_EQ(r.status, 400) << body;
+        EXPECT_TRUE(json::parse(r.body).contains("error")) << body;
+    }
+}
+
+TEST_F(ApiTest, BarsOnlyAcceptsPost)
+{
+    EXPECT_EQ(call("GET", "/api/bars").status, 405);
+}
+
 TEST_F(ApiTest, PostingARunGivesAnIdAndTheRunFinishes)
 {
     const std::string id = submitGoodRun();

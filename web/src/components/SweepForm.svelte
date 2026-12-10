@@ -4,7 +4,7 @@
   import { METRICS, axisError, defaultAxis, gridSize, sweepError, buildSweepRequest } from '../lib/sweep.js';
   import { num } from '../lib/format.js';
 
-  let { strategies, datasets, layouts = [], ideasTried, onsubmit } = $props();
+  let { strategies, datasets, layouts = [], onsubmit } = $props();
 
   let strategyName = $state('');
   let dataset = $state('');
@@ -88,8 +88,6 @@
     !!strategy && !!dataset && axisErrors.every((e) => e === null) && Object.values(fixedErrors).every((e) => e === null) &&
       !sizeError && !radiusError && !minTradesError && !blockError && !thresholdError && !cashError && !periodsError && !noteMissing,
   );
-
-  const alreadyTried = $derived(ideasTried?.[dataset] ?? 0);
 
   async function run(event) {
     event.preventDefault();
@@ -203,7 +201,7 @@
   <div class="size" class:bad={sizeError}>
     {#if grid.cells > 0}
       <b class="mono">{num(grid.cells, 0)}</b> cells × (1 + {Number(nullRuns) || '?'}) = <b class="mono">{num(grid.backtests, 0)}</b> backtests
-      <p class="hint">Every one is an idea tried on {dataset || 'this data'}{alreadyTried ? `; ${num(alreadyTried, 0)} already tried there` : ''}.</p>
+      <p class="hint">Every one is an idea tried on {dataset || 'this data'}.</p>
     {/if}
     {#if sizeError}<p class="hint bad">{sizeError}</p>{/if}
   </div>

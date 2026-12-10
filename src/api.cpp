@@ -24,6 +24,36 @@ namespace
         return reply(status, json{{"error", text}});
     }
 
+    // The bars of a dataset as one list per column, which is a lot smaller than one object per bar.
+    json barsToJson(const std::string& dataDir, const json& request)
+    {
+        const auto dataset = request.find("dataset");
+        if (dataset == request.end() || !dataset->is_string())
+            throw std::invalid_argument("dataset must be a file name");
+        std::string layout = "auto";
+        if (const auto it = request.find("layout"); it != request.end())
+        {
+            if (!it->is_string())
+                throw std::invalid_argument("layout must be a layout name");
+            layout = it->get<std::string>();
+        }
+
+        const BarSeries series = loadDataset(dataDir, dataset->get<std::string>(), layout);
+        json timestamps = json::array(), open = json::array(), high = json::array(), low = json::array(),
+             close = json::array(), volume = json::array();
+        for (const Bar& b : series.bars)
+        {
+            timestamps.push_back(b.timestamp);
+            open.push_back(b.open);
+            high.push_back(b.high);
+            low.push_back(b.low);
+            close.push_back(b.close);
+            volume.push_back(b.volume);
+        }
+        return {{"dataset", dataset->get<std::string>()}, {"timestamps", timestamps}, {"open", open}, {"high", high},
+                {"low", low}, {"close", close}, {"volume", volume}};
+    }
+
     json recordJson(const RunRecord& r)
     {
         json j = {{"id", r.id}, {"status", r.status}, {"createdAt", r.createdAt}, {"spec", r.spec},
@@ -122,6 +152,16 @@ HttpResponse ApiHandler::route(const std::string& method, const std::string& pat
 
     if (path == "/api/layouts")
         return method == "GET" ? reply(200, layoutsToJson(dataDir_)) : error(405, "use GET");
+
+    if (path == "/api/bars")
+    {
+        if (method != "POST")
+            return error(405, "use POST");
+        const json request = json::parse(body, nullptr, false);
+        if (request.is_discarded() || !request.is_object())
+            throw std::invalid_argument("the request is not valid JSON");
+        return reply(200, barsToJson(dataDir_, request));
+    }
 
     if (path == "/api/sweeps")
     {

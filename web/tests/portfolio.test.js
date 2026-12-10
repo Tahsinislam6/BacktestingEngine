@@ -3,7 +3,6 @@ import {
   newSleeve, sleeveErrors, portfolioError, totalCash, buildPortfolioRequest, summaryRows, stackedSeries, MAX_SLEEVES,
   datasetsOf, assetName, hasMultiAsset,
 } from '../src/lib/portfolio.js';
-import { ideasByDataset } from '../src/lib/sweep.js';
 
 const strategies = [
   { name: 'buy_and_hold', params: [{ name: 'fraction', default: 1, min: 0, max: 1, integer: false, description: '' }] },
@@ -145,16 +144,6 @@ describe('stackedSeries', () => {
   });
 });
 
-describe('ideasByDataset with portfolios', () => {
-  it('counts a portfolio once on each distinct dataset it uses', () => {
-    const runs = [
-      { kind: 'portfolio', ideas: 1, spec: { sleeves: [{ dataset: 'btc.v.txt' }, { dataset: 'eth.v.txt' }, { dataset: 'btc.v.txt' }] } },
-      { kind: 'run', ideas: 1, spec: { dataset: 'btc.v.txt' } },
-    ];
-    expect(ideasByDataset(runs)).toEqual({ 'btc.v.txt': 2, 'eth.v.txt': 1 });
-  });
-});
-
 // Every sleeve numbers its own trades from 1, so a portfolio's trade list has repeated ids; a list drawn with the id as its
 // key would crash ("each_key_duplicate") the moment such a result arrived.
 
@@ -198,15 +187,6 @@ describe('datasetsOf', () => {
     expect(datasetsOf({ dataset: '', datasets: ['a', 'b'] })).toEqual(['a', 'b']);
     expect(datasetsOf({ dataset: 'a' })).toEqual(['a']);
     expect(datasetsOf({ dataset: 'a', datasets: [] })).toEqual(['a']);
-  });
-});
-
-describe('ideasByDataset with multi-asset sleeves', () => {
-  it('counts a portfolio once on every dataset in any of its sleeves', () => {
-    const runs = [
-      { kind: 'portfolio', ideas: 1, spec: { sleeves: [{ dataset: '', datasets: ['a.txt', 'b.txt'] }, { dataset: 'a.txt' }] } },
-    ];
-    expect(ideasByDataset(runs)).toEqual({ 'a.txt': 1, 'b.txt': 1 });
   });
 });
 
