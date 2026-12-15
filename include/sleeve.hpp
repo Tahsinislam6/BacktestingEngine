@@ -68,7 +68,7 @@ struct SleeveResult
 // two sleeves with the same name; a symbol that is not in the data or is listed twice in a sleeve; an asset in two
 // sleeves. Assets that are in no sleeve are simply not traded.
 SleeveResult runSleeves(const AlignedData& data, std::vector<Sleeve>& sleeves,
-                        const std::vector<double>& spreads = {}, const SwapSchedule& swap = {});
+                        const std::vector<double>& spreads = {}, const SwapSchedule& swap = {}, double costPct = 0.0);
 
 struct SleeveMetrics
 {

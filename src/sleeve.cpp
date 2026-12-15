@@ -94,7 +94,7 @@ SwapSchedule selectSwap(const SwapSchedule& swap, const std::vector<std::size_t>
 }
 
 SleeveResult runSleeves(const AlignedData& data, std::vector<Sleeve>& sleeves,
-                        const std::vector<double>& spreads, const SwapSchedule& swap)
+                        const std::vector<double>& spreads, const SwapSchedule& swap, double costPct)
 {
     if (sleeves.empty())
         throw std::invalid_argument("there are no sleeves");
@@ -127,6 +127,8 @@ SleeveResult runSleeves(const AlignedData& data, std::vector<Sleeve>& sleeves,
 
     SleeveResult out;
     out.combined.equityCurve.assign(data.snapshots.size(), 0.0);
+    for (const Snapshot& snapshot : data.snapshots)
+        out.combined.timestamps.push_back(snapshot.timestamp);
 
     for (std::size_t k = 0; k < sleeves.size(); ++k)
     {
@@ -134,7 +136,7 @@ SleeveResult runSleeves(const AlignedData& data, std::vector<Sleeve>& sleeves,
         const std::vector<std::size_t>& indices = picks[k];
 
         BacktestResult result = runMultiBacktest(selectAssets(data, indices), *sleeve.strategy, sleeve.cash,
-                                                 selectSpreads(spreads, indices), selectSwap(swap, indices));
+                                                 selectSpreads(spreads, indices), selectSwap(swap, indices), costPct);
 
         // Every run has one equity value per snapshot, so the curves line up and can simply be added.
         for (std::size_t i = 0; i < result.equityCurve.size(); ++i)

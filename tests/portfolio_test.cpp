@@ -1,5 +1,7 @@
 #include <gtest/gtest.h>
 
+#include <cmath>
+
 #include "portfolio.hpp"
 
 TEST(PortfolioTest, EquityWithNoTradesIsStartingCash)
@@ -408,4 +410,143 @@ TEST(PortfolioSwapTest, ATradeStartsWithNoSwap)
     Portfolio p(10000.0);
     p.open(Direction::Long, 10, 100, 1);
     EXPECT_DOUBLE_EQ(p.openTrades()[0].swap, 0.0);
+}
+
+// ---------- closing part of a trade ----------
+//
+//   bool Portfolio::closePart(int id, double quantity, double price, std::int64_t time, ExitReason why);
+//
+// Closes `quantity` of an open trade at `price`. The part that closes is recorded as its own closed trade (same id, the
+// quantity that was closed, the entry, stops and reason as given); what is left stays open under the same id with the
+// smaller quantity and everything else unchanged. The trade's swap so far is shared out in proportion to quantity. The pnl of
+// the part goes to cash, so the equity does not move at the moment of the split.
+// A quantity of the whole trade or more closes the whole trade (exactly as close()). A quantity that is not above 0 (or not
+// a number), and an unknown id, return false and change nothing.
+
+TEST(PortfolioPartialCloseTest, ClosesPartAndKeepsTheRestOpenUnderTheSameId)
+{
+    Portfolio p(10000.0);
+    const int id = p.open(Direction::Long, 10, 100, 1, 90.0, 120.0);
+
+    EXPECT_TRUE(p.closePart(id, 4, 110, 2, ExitReason::Trailing));
+
+    ASSERT_EQ(p.openTrades().size(), 1u);
+    const Trade& left = p.openTrades()[0];
+    EXPECT_EQ(left.id, id);
+    EXPECT_DOUBLE_EQ(left.quantity, 6.0);
+    EXPECT_DOUBLE_EQ(left.entryPrice, 100.0);
+    EXPECT_EQ(left.entryTime, 1);
+    ASSERT_TRUE(left.stopLoss.has_value());
+    EXPECT_DOUBLE_EQ(*left.stopLoss, 90.0);
+    ASSERT_TRUE(left.takeProfit.has_value());
+    EXPECT_DOUBLE_EQ(*left.takeProfit, 120.0);
+    ASSERT_TRUE(left.initialStop.has_value());
+    EXPECT_DOUBLE_EQ(*left.initialStop, 90.0);
+
+    ASSERT_EQ(p.closedTrades().size(), 1u);
+    const ClosedTrade& part = p.closedTrades()[0];
+    EXPECT_EQ(part.trade.id, id);
+    EXPECT_DOUBLE_EQ(part.trade.quantity, 4.0);
+    EXPECT_DOUBLE_EQ(part.trade.entryPrice, 100.0);
+    EXPECT_DOUBLE_EQ(part.exitPrice, 110.0);
+    EXPECT_EQ(part.exitTime, 2);
+    EXPECT_EQ(part.reason, ExitReason::Trailing);
+    EXPECT_DOUBLE_EQ(part.pnl, 40.0);
+}
+
+TEST(PortfolioPartialCloseTest, TheEquityDoesNotMoveAtTheSplit)
+{
+    Portfolio p(10000.0);
+    const int id = p.open(Direction::Long, 10, 100, 1);
+    const double before = p.equity(110.0);
+
+    p.closePart(id, 4, 110, 2, ExitReason::Signal);
+
+    EXPECT_DOUBLE_EQ(before, 10100.0);
+    EXPECT_DOUBLE_EQ(p.equity(110.0), 10100.0);      // 10040 cash + 6 * 10 open
+    EXPECT_DOUBLE_EQ(p.equity(120.0), 10160.0);      // only the 6 left still move with the price
+}
+
+TEST(PortfolioPartialCloseTest, AShortWorksTheOtherWayRound)
+{
+    Portfolio p(10000.0);
+    const int id = p.open(Direction::Short, 10, 100, 1);
+
+    p.closePart(id, 4, 90, 2, ExitReason::Signal);
+
+    ASSERT_EQ(p.closedTrades().size(), 1u);
+    EXPECT_DOUBLE_EQ(p.closedTrades()[0].pnl, 40.0);
+    EXPECT_DOUBLE_EQ(p.openTrades()[0].quantity, 6.0);
+    EXPECT_EQ(p.openTrades()[0].direction, Direction::Short);
+}
+
+TEST(PortfolioPartialCloseTest, TheSwapIsSharedOutByQuantity)
+{
+    Portfolio p(10000.0);
+    const int id = p.open(Direction::Long, 10, 100, 1);
+    p.accrueSwap(id, 3.0);
+
+    p.closePart(id, 4, 105, 2, ExitReason::Signal);
+
+    EXPECT_DOUBLE_EQ(p.closedTrades()[0].trade.swap, 1.2);
+    EXPECT_DOUBLE_EQ(p.closedTrades()[0].pnl, 21.2);                 // 4 * 5 + 1.2
+    EXPECT_DOUBLE_EQ(p.openTrades()[0].swap, 1.8);
+    EXPECT_DOUBLE_EQ(p.equity(105.0), 10053.0);                      // nothing lost or counted twice
+}
+
+TEST(PortfolioPartialCloseTest, TheWholeQuantityClosesTheWholeTrade)
+{
+    Portfolio p(10000.0);
+    const int id = p.open(Direction::Long, 10, 100, 1);
+
+    EXPECT_TRUE(p.closePart(id, 10, 110, 2, ExitReason::Signal));
+
+    EXPECT_TRUE(p.openTrades().empty());
+    ASSERT_EQ(p.closedTrades().size(), 1u);
+    EXPECT_DOUBLE_EQ(p.closedTrades()[0].trade.quantity, 10.0);
+    EXPECT_DOUBLE_EQ(p.closedTrades()[0].pnl, 100.0);
+}
+
+TEST(PortfolioPartialCloseTest, MoreThanTheTradeClosesOnlyTheTrade)
+{
+    Portfolio p(10000.0);
+    const int id = p.open(Direction::Long, 10, 100, 1);
+
+    EXPECT_TRUE(p.closePart(id, 25, 110, 2, ExitReason::Signal));
+
+    EXPECT_TRUE(p.openTrades().empty());
+    ASSERT_EQ(p.closedTrades().size(), 1u);
+    EXPECT_DOUBLE_EQ(p.closedTrades()[0].trade.quantity, 10.0);      // what the trade had, not what was asked
+    EXPECT_DOUBLE_EQ(p.closedTrades()[0].pnl, 100.0);
+}
+
+TEST(PortfolioPartialCloseTest, ARefusedCloseChangesNothing)
+{
+    Portfolio p(10000.0);
+    const int id = p.open(Direction::Long, 10, 100, 1);
+
+    EXPECT_FALSE(p.closePart(id, 0, 110, 2, ExitReason::Signal));
+    EXPECT_FALSE(p.closePart(id, -3, 110, 2, ExitReason::Signal));
+    EXPECT_FALSE(p.closePart(id, std::nan(""), 110, 2, ExitReason::Signal));
+    EXPECT_FALSE(p.closePart(id + 1, 4, 110, 2, ExitReason::Signal));      // unknown id
+
+    ASSERT_EQ(p.openTrades().size(), 1u);
+    EXPECT_DOUBLE_EQ(p.openTrades()[0].quantity, 10.0);
+    EXPECT_TRUE(p.closedTrades().empty());
+    EXPECT_DOUBLE_EQ(p.equity(110.0), 10100.0);
+}
+
+TEST(PortfolioPartialCloseTest, CanBeRepeatedUntilNothingIsLeft)
+{
+    Portfolio p(10000.0);
+    const int id = p.open(Direction::Long, 10, 100, 1);
+
+    p.closePart(id, 4, 110, 2, ExitReason::Signal);
+    p.closePart(id, 4, 120, 3, ExitReason::Signal);
+    EXPECT_TRUE(p.closePart(id, 4, 130, 4, ExitReason::Signal));       // only 2 left: closes them
+
+    EXPECT_TRUE(p.openTrades().empty());
+    ASSERT_EQ(p.closedTrades().size(), 3u);
+    EXPECT_DOUBLE_EQ(p.closedTrades()[2].trade.quantity, 2.0);
+    EXPECT_DOUBLE_EQ(p.closedTrades()[0].pnl + p.closedTrades()[1].pnl + p.closedTrades()[2].pnl, 40.0 + 80.0 + 60.0);
 }

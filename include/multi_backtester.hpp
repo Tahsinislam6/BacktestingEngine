@@ -29,5 +29,6 @@ class MultiStrategy
 // (the gap between the two snapshots in whole calendar days, so a weekend is 3): swapAmount of its quantity, the PREVIOUS
 // close and the rate difference in force at the previous snapshot. It is part of the trade's result (pnl, equity, R).
 // An inactive schedule (the default) changes nothing.
+// costPct: the trading cost of every fill, in percent of the price after the spread (see cost.hpp).
 BacktestResult runMultiBacktest(const AlignedData& data, MultiStrategy& strategy, double startingCash,
-                                const std::vector<double>& spreads = {}, const SwapSchedule& swap = {});
+                                const std::vector<double>& spreads = {}, const SwapSchedule& swap = {}, double costPct = 0.0);
