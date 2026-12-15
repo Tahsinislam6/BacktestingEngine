@@ -54,7 +54,7 @@ PortfolioSpec portfolioSpecFromJson(const json& request)
 {
     if (!request.is_object())
         throw std::invalid_argument("a request must be a JSON object");
-    onlyKeys(request, {"sleeves", "commonPeriodOnly", "periodsPerYear"}, "request");
+    onlyKeys(request, {"sleeves", "commonPeriodOnly", "periodsPerYear", "costPct"}, "request");
 
     PortfolioSpec spec;
     if (const auto it = request.find("commonPeriodOnly"); it != request.end())
@@ -68,6 +68,13 @@ PortfolioSpec portfolioSpecFromJson(const json& request)
         if (!it->is_number())
             throw std::invalid_argument("\"periodsPerYear\" must be a number");
         spec.periodsPerYear = it->get<double>();
+    }
+
+    if (const auto it = request.find("costPct"); it != request.end())
+    {
+        if (!it->is_number())
+            throw std::invalid_argument("\"costPct\" must be a number");
+        spec.costPct = it->get<double>();
     }
 
     const json& sleeves = need(request, "sleeves");
@@ -130,7 +137,8 @@ json toJson(const PortfolioSpec& spec)
             sleeve["datasets"] = s.datasets;
         sleeves.push_back(sleeve);
     }
-    return {{"sleeves", sleeves}, {"commonPeriodOnly", spec.commonPeriodOnly}, {"periodsPerYear", spec.periodsPerYear}};
+    return {{"sleeves", sleeves}, {"commonPeriodOnly", spec.commonPeriodOnly}, {"periodsPerYear", spec.periodsPerYear},
+            {"costPct", spec.costPct}};
 }
 
 json toJson(const PortfolioOutput& out)

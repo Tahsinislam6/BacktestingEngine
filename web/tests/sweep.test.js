@@ -109,6 +109,7 @@ describe('buildSweepRequest', () => {
       cash: '10000', periodsPerYear: '260', note: '  PASS if ...  ',
     });
     expect(body).toEqual({
+      costPct: 0,
       strategy: 'inertia_breakout', dataset: 'btc.v.txt',
       params: { fraction: 1, quantity: 1 },
       axes: [

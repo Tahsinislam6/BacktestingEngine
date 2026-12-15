@@ -76,7 +76,7 @@ SweepSpec sweepSpecFromJson(const json& request)
     if (!request.is_object())
         throw std::invalid_argument("a request must be a JSON object");
     onlyKeys(request, {"strategy", "dataset", "params", "axes", "metric", "threshold", "radius", "minTrades", "nullRuns",
-                       "block", "cash", "periodsPerYear", "note", "layout"}, "request");
+                       "block", "cash", "periodsPerYear", "note", "layout", "costPct"}, "request");
 
     SweepSpec spec;
     spec.strategy = text(request, "strategy");
@@ -92,6 +92,8 @@ SweepSpec sweepSpecFromJson(const json& request)
         spec.cash = real(request, "cash");
     if (request.contains("periodsPerYear"))
         spec.periodsPerYear = real(request, "periodsPerYear");
+    if (request.contains("costPct"))
+        spec.costPct = real(request, "costPct");
     if (request.contains("layout"))
         spec.layout = text(request, "layout");
 
@@ -131,7 +133,8 @@ json toJson(const SweepSpec& spec)
     return {{"strategy", spec.strategy}, {"dataset", spec.dataset}, {"params", params}, {"axes", axes},
             {"metric", spec.metric}, {"threshold", number(spec.threshold)}, {"radius", spec.radius},
             {"minTrades", spec.minTrades}, {"nullRuns", spec.nullRuns}, {"block", spec.block}, {"cash", spec.cash},
-            {"periodsPerYear", spec.periodsPerYear}, {"note", spec.note}, {"layout", spec.layout}};
+            {"periodsPerYear", spec.periodsPerYear}, {"note", spec.note}, {"layout", spec.layout},
+            {"costPct", spec.costPct}};
 }
 
 json toJson(const SweepOutput& out)

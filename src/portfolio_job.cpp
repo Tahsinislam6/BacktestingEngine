@@ -1,5 +1,7 @@
 #include "portfolio_job.hpp"
 
+#include "cost.hpp"
+
 #include <algorithm>
 #include <cctype>
 #include <cmath>
@@ -16,6 +18,7 @@
 namespace
 {
     constexpr std::size_t kMaxSleeves = 50;
+    constexpr std::size_t kMaxDatasetsPerSleeve = 1000;
     constexpr std::size_t kMaxNameLength = 40;
 
     bool blank(const std::string& text)
@@ -52,6 +55,7 @@ void validatePortfolioSpec(const StrategyRegistry& registry, const std::string& 
         throw std::invalid_argument("a portfolio can have at most 50 sleeves");
     if (!std::isfinite(spec.periodsPerYear) || spec.periodsPerYear <= 0.0)
         throw std::invalid_argument("periodsPerYear must be above 0");
+    checkCostPct(spec.costPct);
 
     std::set<std::string> names;
     for (const PortfolioSleeve& s : spec.sleeves)
@@ -71,8 +75,8 @@ void validatePortfolioSpec(const StrategyRegistry& registry, const std::string& 
                 throw std::invalid_argument("sleeve " + s.name + ": " + s.strategy + " trades several datasets: give datasets, not dataset");
             if (s.datasets.empty())
                 throw std::invalid_argument("sleeve " + s.name + ": choose at least one dataset");
-            if (s.datasets.size() > kMaxSleeves)
-                throw std::invalid_argument("sleeve " + s.name + ": at most 50 datasets");
+            if (s.datasets.size() > kMaxDatasetsPerSleeve)
+                throw std::invalid_argument("sleeve " + s.name + ": at most 1000 datasets");
             std::set<std::string> files;
             for (const std::string& file : s.datasets)
             {
@@ -80,6 +84,13 @@ void validatePortfolioSpec(const StrategyRegistry& registry, const std::string& 
                     throw std::invalid_argument("sleeve " + s.name + ": " + file + " is listed twice");
                 resolveDataset(dataDir, file);
             }
+            // A parameter that picks an asset has to point at one of them.
+            const NamedParams values = registry.resolveParams(s.strategy, s.params);
+            for (const StrategyInfo& info : registry.list())
+                if (info.name == s.strategy)
+                    for (const ParamSpec& p : info.params)
+                        if (p.asset && values.at(p.name) >= static_cast<double>(s.datasets.size()))
+                            throw std::invalid_argument("sleeve " + s.name + ": " + p.name + " does not point at one of its datasets");
         }
         else
         {
@@ -159,7 +170,7 @@ PortfolioOutput runPortfolio(const StrategyRegistry& registry, const std::string
         out.totalCash += s.cash;
     }
 
-    out.result = runSleeves(data, sleeves);
+    out.result = runSleeves(data, sleeves, {}, {}, out.spec.costPct);
     out.metrics = computeSleeveMetrics(out.result, out.spec.periodsPerYear);
     out.symbols = data.symbols;
     out.bars = data.snapshots.size();

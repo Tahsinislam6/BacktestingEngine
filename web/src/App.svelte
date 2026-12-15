@@ -12,6 +12,7 @@
   import ChartPage from './components/ChartPage.svelte';
 
   let strategies = $state([]);
+  let costPct = $state('0');           // the trading cost, kept while you switch between the forms
   // The single run and the sweep trade one dataset, so they cannot use a strategy that trades several together.
   const singleStrategies = $derived(strategies.filter((s) => !s.multiAsset));
   let datasets = $state([]);
@@ -129,11 +130,11 @@
     <main>
       <aside>
       {#if mode === 'run'}
-        <RunForm strategies={singleStrategies} {datasets} {layouts} onsubmit={submit} />
+        <RunForm strategies={singleStrategies} {datasets} {layouts} bind:costPct onsubmit={submit} />
       {:else if mode === 'sweep'}
-        <SweepForm strategies={singleStrategies} {datasets} {layouts} onsubmit={submitSweep} />
+        <SweepForm strategies={singleStrategies} {datasets} {layouts} bind:costPct onsubmit={submitSweep} />
       {:else}
-        <PortfolioForm {strategies} {datasets} {layouts} onsubmit={submitPortfolio} />
+        <PortfolioForm {strategies} {datasets} {layouts} bind:costPct onsubmit={submitPortfolio} />
       {/if}
       <History {runs} selectedId={selected?.id} onselect={select} />
     </aside>

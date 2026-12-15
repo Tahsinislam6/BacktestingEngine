@@ -17,8 +17,17 @@ export function paramError(spec, text) {
   return null;
 }
 
+// What is wrong with the text typed for the trading cost (percent of the price), or null. The server checks again.
+export function costError(text) {
+  const trimmed = String(text ?? '').trim();
+  const value = Number(trimmed);
+  if (trimmed === '' || !Number.isFinite(value)) return 'Enter a number';
+  if (value < 0 || value >= 100) return 'Must be 0 or more and below 100';
+  return null;
+}
+
 // The body of POST /api/runs from the form's values.
-export function buildRequest({ strategy, dataset, params, cash, periodsPerYear, layout }) {
+export function buildRequest({ strategy, dataset, params, cash, periodsPerYear, layout, costPct = 0 }) {
   const numbers = {};
   for (const [name, text] of Object.entries(params)) numbers[name] = Number(text);
   return {
@@ -28,5 +37,6 @@ export function buildRequest({ strategy, dataset, params, cash, periodsPerYear, 
     cash: Number(cash),
     periodsPerYear: Number(periodsPerYear),
     layout: layout || 'auto',
+    costPct: Number(costPct),
   };
 }

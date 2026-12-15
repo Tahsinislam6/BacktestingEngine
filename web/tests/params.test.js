@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { defaultParams, paramError, buildRequest } from '../src/lib/params.js';
+import { defaultParams, paramError, buildRequest, costError } from '../src/lib/params.js';
+import { buildSweepRequest } from '../src/lib/sweep.js';
+import { buildPortfolioRequest } from '../src/lib/portfolio.js';
 
 const schema = {
   name: 'demo',
@@ -43,6 +45,7 @@ describe('params', () => {
       periodsPerYear: '365',
     });
     expect(body).toEqual({
+      costPct: 0,
       strategy: 'demo',
       dataset: 'x.txt',
       params: { lookback: 30, fraction: 0.5 },
@@ -56,5 +59,26 @@ describe('params', () => {
     expect(buildRequest({ ...form, layout: 'stooq' }).layout).toBe('stooq');
     expect(buildRequest({ ...form, layout: '' }).layout).toBe('auto');
     expect(buildRequest(form).layout).toBe('auto');
+  });
+});
+
+describe('the trading cost', () => {
+  const form = { strategy: 'demo', dataset: 'x.txt', params: {}, cash: '1', periodsPerYear: '260' };
+
+  it('is sent as a number, and is 0 when not given', () => {
+    expect(buildRequest({ ...form, costPct: '0.25' }).costPct).toBe(0.25);
+    expect(buildRequest(form).costPct).toBe(0);
+  });
+
+  it('goes into a sweep and a portfolio request too', () => {
+    expect(buildSweepRequest({ ...form, axes: [], note: '', costPct: '0.1' }).costPct).toBe(0.1);
+    expect(buildSweepRequest({ ...form, axes: [], note: '' }).costPct).toBe(0);
+    expect(buildPortfolioRequest({ sleeves: [], periodsPerYear: '260', costPct: '0.5' }).costPct).toBe(0.5);
+    expect(buildPortfolioRequest({ sleeves: [], periodsPerYear: '260' }).costPct).toBe(0);
+  });
+
+  it('must be a number from 0 up to (not including) 100', () => {
+    for (const good of ['0', '0.05', '1', '99.9']) expect(costError(good)).toBeNull();
+    for (const bad of ['', ' ', 'abc', '-0.1', '100', '250', 'Infinity']) expect(costError(bad)).toBeTruthy();
   });
 });

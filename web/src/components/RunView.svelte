@@ -16,7 +16,7 @@
     <div>
       <h3>Run #{run.id} <span class="badge {run.status}">{run.status}</span></h3>
       <p class="muted">
-        {spec.strategy} on {spec.dataset} · cash {num(spec.cash, 0)} · {spec.periodsPerYear} bars/year{layoutText(spec.layout)} · {whenText(run.createdAt)} UTC
+        {spec.strategy} on {spec.dataset} · cash {num(spec.cash, 0)} · {spec.periodsPerYear} bars/year · cost {spec.costPct ?? 0}%{layoutText(spec.layout)} · {whenText(run.createdAt)} UTC
       </p>
       {#if params.length}
         <p class="params mono">{#each params as [name, value]}<span>{name} = {value}</span>{/each}</p>

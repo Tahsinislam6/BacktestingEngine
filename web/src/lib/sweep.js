@@ -90,6 +90,7 @@ export function buildSweepRequest(form) {
     periodsPerYear: Number(form.periodsPerYear),
     note: form.note.trim(),
     layout: form.layout || 'auto',
+    costPct: Number(form.costPct ?? 0),
   };
 }
 

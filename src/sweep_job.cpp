@@ -1,5 +1,7 @@
 #include "sweep_job.hpp"
 
+#include "cost.hpp"
+
 #include <algorithm>
 #include <atomic>
 #include <cctype>
@@ -111,6 +113,7 @@ void validateSweepSpec(const StrategyRegistry& registry, const std::string& data
         throw std::invalid_argument("cash must be above 0");
     if (!std::isfinite(spec.periodsPerYear) || spec.periodsPerYear <= 0.0)
         throw std::invalid_argument("periodsPerYear must be above 0");
+    checkCostPct(spec.costPct);
 
     if (spec.axes.size() != 2)
         throw std::invalid_argument("a sweep needs exactly two axes");
@@ -205,7 +208,7 @@ SweepOutput runSweep(const StrategyRegistry& registry, const std::string& dataDi
     };
 
     // The real grid.
-    const GridResult real = sweep(series, axes, factory, spec.cash, spec.periodsPerYear);
+    const GridResult real = sweep(series, axes, factory, spec.cash, spec.periodsPerYear, spec.costPct);
     const DensityGrid grid = toDensityGrid(real, metric, spec.minTrades);
     for (std::size_t i = 0; i < out.cells; ++i)
     {
@@ -248,7 +251,7 @@ SweepOutput runSweep(const StrategyRegistry& registry, const std::string& dataDi
             try
             {
                 const BarSeries copy = shuffleReturns(series, static_cast<std::uint64_t>(k + 1), spec.block);
-                const DensityGrid g = toDensityGrid(sweep(copy, axes, factory, spec.cash, spec.periodsPerYear), metric, spec.minTrades);
+                const DensityGrid g = toDensityGrid(sweep(copy, axes, factory, spec.cash, spec.periodsPerYear, spec.costPct), metric, spec.minTrades);
                 out.nullPass[k] = passDensity(g, spec.threshold);
                 out.nullPlateau[k] = plateauDensity(g, spec.threshold, spec.radius);
                 step();

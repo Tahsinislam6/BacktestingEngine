@@ -18,7 +18,7 @@
 //  - Each sleeve is judged against its own cash; the portfolio against the sum of the cash, on the sum of the curves.
 //  - commonPeriodOnly starts everything on the first day every asset has data; otherwise an asset whose data starts years
 //    later sits in cash until then and dilutes the portfolio.
-//  - There are no spreads or swap here.
+//  - One trading cost (costPct) applies to every fill of every sleeve. There is no per-asset spread and no swap here.
 
 struct PortfolioSleeve
 {
@@ -28,7 +28,7 @@ struct PortfolioSleeve
     NamedParams params;             // may be partial; defaults fill the rest
     double cash{};                  // this sleeve's own starting cash, above 0
     std::string layout{"auto"};     // how this sleeve's dataset file(s) are read: a name from listLayouts (layouts.hpp)
-    std::vector<std::string> datasets;     // a multi-asset strategy's files: 1 to 50, no repeats, in the order the strategy sees
+    std::vector<std::string> datasets;     // a multi-asset strategy's files: 1 to 1000, no repeats, in the order the strategy sees
                                            // its assets; empty (and `dataset` used) for a single-asset strategy
 };
 
@@ -37,6 +37,7 @@ struct PortfolioSpec
     std::vector<PortfolioSleeve> sleeves;       // 1 to 50
     bool commonPeriodOnly{false};
     double periodsPerYear{260.0};               // bars per year, for CAGR / Sharpe / Sortino / MAR (365 for crypto)
+    double costPct{0.0};                        // trading cost of every fill, percent of the price (see cost.hpp)
 };
 
 struct PortfolioOutput

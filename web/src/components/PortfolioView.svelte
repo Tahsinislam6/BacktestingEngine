@@ -17,7 +17,7 @@
   <div class="panel head">
     <h3>Portfolio #{run.id} <span class="kind">portfolio</span> <span class="badge {run.status}">{run.status}</span></h3>
     <p class="muted">
-      {spec.sleeves.length} {spec.sleeves.length === 1 ? 'sleeve' : 'sleeves'} · {spec.periodsPerYear} bars/year ·
+      {spec.sleeves.length} {spec.sleeves.length === 1 ? 'sleeve' : 'sleeves'} · {spec.periodsPerYear} bars/year · cost {spec.costPct ?? 0}% ·
       {spec.commonPeriodOnly ? 'starts when every asset has data' : 'whole history'} · {whenText(run.createdAt)} UTC
     </p>
   </div>

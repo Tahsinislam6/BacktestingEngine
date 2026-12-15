@@ -309,3 +309,27 @@ TEST(Registry, AddMultiChecksTheSameThingsAsAdd)
     EXPECT_THROW(registry.addMulti(badDefault, nullMultiBuilder()), std::invalid_argument);
     EXPECT_TRUE(registry.list().empty());
 }
+
+// A parameter marked `asset` picks one of a multi-asset sleeve's datasets: its value is the dataset's position, from 0.
+TEST(Registry, AnAssetParameterBelongsToAMultiAssetStrategyOnly)
+{
+    StrategyInfo info = twoParamInfo();
+    info.name = "picker";
+    info.params = {{"rest", 0, 0, 49, true, "which asset", true}};
+
+    StrategyRegistry registry;
+    EXPECT_THROW(registry.add(info, nullBuilder()), std::invalid_argument);
+    registry.addMulti(info, nullMultiBuilder());
+    EXPECT_TRUE(registry.list()[0].params[0].asset);
+}
+
+TEST(Registry, AnAssetParameterMustBeAPositionAWholeNumberFromZero)
+{
+    StrategyInfo info = twoParamInfo();
+    info.name = "picker";
+    StrategyRegistry registry;
+    info.params = {{"rest", 0, 0, 49, false, "which asset", true}};
+    EXPECT_THROW(registry.addMulti(info, nullMultiBuilder()), std::invalid_argument);
+    info.params = {{"rest", 0, -1, 49, true, "which asset", true}};
+    EXPECT_THROW(registry.addMulti(info, nullMultiBuilder()), std::invalid_argument);
+}

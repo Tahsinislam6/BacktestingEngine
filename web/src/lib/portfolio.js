@@ -5,6 +5,7 @@ import { defaultParams, paramError } from './params.js';
 import { toPoints } from './series.js';
 
 export const MAX_SLEEVES = 50;
+export const MAX_DATASETS = 1000;     // datasets in one sleeve
 export const MAX_NAME_LENGTH = 40;
 
 // A new sleeve. It starts on the first dataset and strategy (or the ones given) with default parameters, named after its
@@ -28,6 +29,36 @@ export function newSleeve(strategies, datasets, usedNames, { dataset, strategy }
   };
 }
 
+// The sleeve's datasets and params after ticking (`on`) or unticking all of `names`; the datasets stay in the order of `all`.
+// A parameter that picks an asset holds a position in that list, so it is moved to keep pointing at the same dataset
+// (or to the first one, if its dataset was unticked).
+export function setDatasets(sleeve, names, on, all, strategy) {
+  const chosen = new Set(sleeve.datasets);
+  for (const name of names) {
+    if (on) chosen.add(name);
+    else chosen.delete(name);
+  }
+  const datasets = all.filter((d) => chosen.has(d));
+  const params = { ...sleeve.params };
+  for (const p of strategy?.params ?? []) {
+    if (!p.asset) continue;
+    const picked = sleeve.datasets[Number(params[p.name])];
+    params[p.name] = String(Math.max(0, datasets.indexOf(picked)));
+  }
+  return { datasets, params };
+}
+
+// The same for one dataset.
+export function toggleDataset(sleeve, name, on, all, strategy) {
+  return setDatasets(sleeve, [name], on, all, strategy);
+}
+
+// The dataset names that contain `text` (ignoring case); all of them for blank text.
+export function matchingDatasets(all, text) {
+  const wanted = text.trim().toLowerCase();
+  return wanted === '' ? all : all.filter((d) => d.toLowerCase().includes(wanted));
+}
+
 // What is wrong with a sleeve, as { name?, dataset?, strategy?, cash?, params?: { param: message } }, or null if nothing.
 // `otherNames` are the names of the other sleeves.
 export function sleeveErrors(sleeve, strategies, otherNames) {
@@ -42,6 +73,7 @@ export function sleeveErrors(sleeve, strategies, otherNames) {
 
   if (strategy?.multiAsset) {
     if (!sleeve.datasets || sleeve.datasets.length === 0) errors.datasets = 'Choose at least one dataset';
+    else if (sleeve.datasets.length > MAX_DATASETS) errors.datasets = `At most ${MAX_DATASETS} datasets`;
   } else if (!sleeve.dataset) {
     errors.dataset = 'Choose a dataset';
   }
@@ -52,7 +84,8 @@ export function sleeveErrors(sleeve, strategies, otherNames) {
   if (strategy) {
     const bad = {};
     for (const p of strategy.params) {
-      const message = paramError(p, sleeve.params[p.name]);
+      let message = paramError(p, sleeve.params[p.name]);
+      if (!message && p.asset && Number(sleeve.params[p.name]) >= (sleeve.datasets?.length ?? 0)) message = 'Choose a dataset';
       if (message) bad[p.name] = message;
     }
     if (Object.keys(bad).length > 0) errors.params = bad;
@@ -97,7 +130,7 @@ export function assetName(result, trade) {
 
 // The body of POST /api/portfolios from the form's values (text) with numbers where numbers belong. A sleeve whose strategy
 // is multi-asset sends `datasets`; any other sends `dataset`.
-export function buildPortfolioRequest({ sleeves, commonPeriodOnly, periodsPerYear, strategies = [] }) {
+export function buildPortfolioRequest({ sleeves, commonPeriodOnly, periodsPerYear, strategies = [], costPct = 0 }) {
   return {
     sleeves: sleeves.map((s) => {
       const params = {};
@@ -108,6 +141,7 @@ export function buildPortfolioRequest({ sleeves, commonPeriodOnly, periodsPerYea
     }),
     commonPeriodOnly: !!commonPeriodOnly,
     periodsPerYear: Number(periodsPerYear),
+    costPct: Number(costPct),
   };
 }
 

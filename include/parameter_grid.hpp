@@ -38,7 +38,7 @@ std::vector<std::size_t> gridShape(const std::vector<ParameterAxis>& axes);
 // Count the cells: every one is an idea tried on this data. Throws std::invalid_argument for no axes, an empty axis, an
 // empty factory or a factory that returns no strategy; anything the factory throws (e.g. an invalid parameter) passes through.
 GridResult sweep(const BarSeries& series, const std::vector<ParameterAxis>& axes, const StrategyFactory& factory,
-                 double startingCash, double periodsPerYear = 260.0);
+                 double startingCash, double periodsPerYear = 260.0, double costPct = 0.0);
 
 // Turns a sweep into a DensityGrid: `metric` picks one number from each run's Metrics (e.g. expectancy). A cell is valid
 // only if its run closed at least `minTrades` trades and the number is a real number.

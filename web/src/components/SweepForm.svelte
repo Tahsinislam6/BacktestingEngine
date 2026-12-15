@@ -1,10 +1,12 @@
 <script>
+  import CostField from './CostField.svelte';
+  import { costError } from '../lib/params.js';
   import LayoutSelect from './LayoutSelect.svelte';
   import { defaultParams, paramError } from '../lib/params.js';
   import { METRICS, axisError, defaultAxis, gridSize, sweepError, buildSweepRequest } from '../lib/sweep.js';
   import { num } from '../lib/format.js';
 
-  let { strategies, datasets, layouts = [], onsubmit } = $props();
+  let { strategies, datasets, layouts = [], costPct = $bindable('0'), onsubmit } = $props();
 
   let strategyName = $state('');
   let dataset = $state('');
@@ -86,7 +88,7 @@
 
   const valid = $derived(
     !!strategy && !!dataset && axisErrors.every((e) => e === null) && Object.values(fixedErrors).every((e) => e === null) &&
-      !sizeError && !radiusError && !minTradesError && !blockError && !thresholdError && !cashError && !periodsError && !noteMissing,
+      !sizeError && !radiusError && !minTradesError && !blockError && !thresholdError && !cashError && !periodsError && !costError(costPct) && !noteMissing,
   );
 
   async function run(event) {
@@ -96,7 +98,7 @@
     error = '';
     try {
       await onsubmit(buildSweepRequest({
-        strategy: strategyName, dataset, params, axes, metric, threshold, radius, minTrades, nullRuns, block, cash, periodsPerYear, note, layout,
+        strategy: strategyName, dataset, params, axes, metric, threshold, radius, minTrades, nullRuns, block, cash, periodsPerYear, note, layout, costPct,
       }));
     } catch (e) {
       error = e.message;
@@ -188,6 +190,8 @@
     <div class="field"><label for="s-cash">Starting cash</label><input id="s-cash" class="mono" inputmode="decimal" bind:value={cash} aria-invalid={cashError ? 'true' : 'false'} />{#if cashError}<p class="hint bad">{cashError}</p>{/if}</div>
     <div class="field"><label for="s-ppy">Bars per year</label><input id="s-ppy" class="mono" inputmode="decimal" bind:value={periodsPerYear} aria-invalid={periodsError ? 'true' : 'false'} />{#if periodsError}<p class="hint bad">{periodsError}</p>{/if}</div>
   </div>
+
+  <CostField id="s-cost" bind:value={costPct} />
 
   <div class="field">
     <label for="s-note">Your pass rule (required)</label>

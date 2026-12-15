@@ -19,6 +19,8 @@ struct ParamSpec
     double max{};
     bool integer{false};
     std::string description;
+    bool asset{false};          // true: picks one of a multi-asset sleeve's datasets, by its position from 0 (a web form
+                                // shows a list of them). Only addMulti accepts one; it must be a whole number, min 0 or more.
 };
 
 // What a caller may know about a strategy without running it.

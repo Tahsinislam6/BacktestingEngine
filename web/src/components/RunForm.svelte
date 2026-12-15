@@ -1,8 +1,9 @@
 <script>
   import LayoutSelect from './LayoutSelect.svelte';
-  import { defaultParams, paramError, buildRequest } from '../lib/params.js';
+  import CostField from './CostField.svelte';
+  import { defaultParams, paramError, buildRequest, costError } from '../lib/params.js';
 
-  let { strategies, datasets, layouts = [], onsubmit } = $props();
+  let { strategies, datasets, layouts = [], costPct = $bindable('0'), onsubmit } = $props();
 
   let strategyName = $state('');
   let dataset = $state('');
@@ -35,7 +36,7 @@
     Number(periodsPerYear) > 0 && Number.isFinite(Number(periodsPerYear)) ? null : 'Must be above 0',
   );
   const valid = $derived(
-    !!strategy && !!dataset && !cashError && !periodsError && Object.values(paramErrors).every((e) => e === null),
+    !!strategy && !!dataset && !cashError && !periodsError && !costError(costPct) && Object.values(paramErrors).every((e) => e === null),
   );
 
   async function run(event) {
@@ -44,7 +45,7 @@
     busy = true;
     error = '';
     try {
-      await onsubmit(buildRequest({ strategy: strategyName, dataset, params, cash, periodsPerYear, layout }));
+      await onsubmit(buildRequest({ strategy: strategyName, dataset, params, cash, periodsPerYear, layout, costPct }));
     } catch (e) {
       error = e.message;
     } finally {
@@ -120,6 +121,8 @@
     {#if periodsError}<p class="hint bad">{periodsError}</p>{/if}
   </div>
   <p class="hint">260 for daily FX, 365 for crypto.</p>
+
+  <CostField id="cost" bind:value={costPct} />
 
   {#if error}<div class="error-box">{error}</div>{/if}
 

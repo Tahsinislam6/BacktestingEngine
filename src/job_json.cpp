@@ -58,7 +58,7 @@ RunSpec runSpecFromJson(const json& request)
     for (const auto& item : request.items())
     {
         const std::string& key = item.key();
-        if (key != "strategy" && key != "dataset" && key != "params" && key != "cash" && key != "periodsPerYear" && key != "layout")
+        if (key != "strategy" && key != "dataset" && key != "params" && key != "cash" && key != "periodsPerYear" && key != "layout" && key != "costPct")
             throw std::invalid_argument("unknown key in request: " + key);
     }
 
@@ -87,6 +87,7 @@ RunSpec runSpecFromJson(const json& request)
     }
     spec.cash = numberMember(request, "cash", spec.cash);
     spec.periodsPerYear = numberMember(request, "periodsPerYear", spec.periodsPerYear);
+    spec.costPct = numberMember(request, "costPct", spec.costPct);
     if (const auto it = request.find("layout"); it != request.end())
     {
         if (!it->is_string())
@@ -107,6 +108,7 @@ json toJson(const RunSpec& spec)
     j["cash"] = spec.cash;
     j["periodsPerYear"] = spec.periodsPerYear;
     j["layout"] = spec.layout;
+    j["costPct"] = spec.costPct;
     return j;
 }
 
@@ -173,7 +175,8 @@ json strategiesToJson(const StrategyRegistry& registry)
         json params = json::array();
         for (const ParamSpec& p : info.params)
             params.push_back({{"name", p.name}, {"default", p.defaultValue}, {"min", p.min}, {"max", p.max},
-                              {"integer", p.integer}, {"description", p.description}});
+                              {"integer", p.integer}, {"description", p.description},
+                              {"asset", p.asset}});
         list.push_back({{"name", info.name}, {"description", info.description}, {"params", params}, {"multiAsset", info.multiAsset}});
     }
     return list;

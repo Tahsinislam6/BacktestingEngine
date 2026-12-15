@@ -19,7 +19,7 @@
     <p class="muted small">
       {spec.axes.map(axisText).join(' · ')}<br />
       {spec.metric} above {spec.threshold} · radius {spec.radius} · min {spec.minTrades} trades ·
-      {spec.nullRuns} shuffled copies, block {spec.block} · cash {num(spec.cash, 0)} · {spec.periodsPerYear} bars/year
+      {spec.nullRuns} shuffled copies, block {spec.block} · cash {num(spec.cash, 0)} · {spec.periodsPerYear} bars/year · cost {spec.costPct ?? 0}%
       {#if Object.keys(spec.params ?? {}).length}<br />fixed: {Object.entries(spec.params).map(([k, v]) => `${k} = ${v}`).join(', ')}{/if}
     </p>
   </div>

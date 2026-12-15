@@ -404,7 +404,7 @@ TEST_F(PortfolioJobTest, EachSleeveUsesItsOwnLayout)
 
 // ---------- a sleeve with several datasets and a multi-asset strategy ----------
 //
-//   A sleeve whose strategy is multi-asset names its datasets (`datasets`, 1 to 50, no repeats, all read with the sleeve's
+//   A sleeve whose strategy is multi-asset names its datasets (`datasets`, 1 to 1000, no repeats, all read with the sleeve's
 //   layout) and leaves `dataset` empty; a single-asset sleeve names one `dataset` and leaves `datasets` empty. The strategy sees
 //   the sleeve's assets in the order of `datasets`; they are called "<sleeve>/<dataset>" (a single-asset sleeve's one asset
 //   is still called after the sleeve). Everything else (cash, metrics, trades tagged with the sleeve) works as before, and
@@ -475,6 +475,21 @@ TEST_F(PortfolioJobTest, TheSameDatasetCanBeInTwoMultiAssetSleeves)
     EXPECT_EQ(out.symbols.size(), 4u);
 }
 
+TEST_F(PortfolioJobTest, AcceptsAThousandDatasetsInASleeve)
+{
+    PortfolioSpec p;
+    p.sleeves = {mixSleeve()};
+    p.sleeves[0].datasets.clear();
+    for (int i = 0; i < 1000; ++i)
+    {
+        const std::string name = "d" + std::to_string(i) + ".txt";
+        fs::copy_file(dir_ / "up.txt", dir_ / name);
+        p.sleeves[0].datasets.push_back(name);
+    }
+    p.sleeves[0].params = {{"size", 1}};
+    EXPECT_NO_THROW(validatePortfolioSpec(registry_, dir(), p));
+}
+
 TEST_F(PortfolioJobTest, RefusesBadMultiAssetSleeves)
 {
     auto bad = [&](const std::function<void(PortfolioSleeve&)>& change) {
@@ -491,8 +506,8 @@ TEST_F(PortfolioJobTest, RefusesBadMultiAssetSleeves)
     bad([](PortfolioSleeve& s) { s.datasets = {"up.txt", "../down.txt"}; });
     bad([](PortfolioSleeve& s) { s.layout = "nope"; });
     bad([](PortfolioSleeve& s) { s.params = {{"size", 9}}; });
-    bad([](PortfolioSleeve& s) { s.datasets.assign(51, "up.txt"); });
-    bad([](PortfolioSleeve& s) { s.datasets.clear(); for (int i = 0; i < 51; ++i) s.datasets.push_back("d" + std::to_string(i)); });
+    bad([](PortfolioSleeve& s) { s.datasets.assign(1001, "up.txt"); });
+    bad([](PortfolioSleeve& s) { s.datasets.clear(); for (int i = 0; i < 1001; ++i) s.datasets.push_back("d" + std::to_string(i)); });
 
     // A single-asset sleeve must not have a list.
     PortfolioSpec p = spec();
@@ -587,4 +602,42 @@ TEST_F(PortfolioJobTest, TheStrategyListSaysWhichStrategiesTradeSeveralDatasets)
     }
     EXPECT_TRUE(sawMulti);
     EXPECT_TRUE(sawSingle);
+}
+
+TEST_F(PortfolioJobTest, AnAssetParameterMustPointAtOneOfTheSleevesDatasets)
+{
+    StrategyInfo info;
+    info.name = "picker";
+    info.params = {{"rest", 0, 0, 49, true, "which asset", true}};
+    registry_.addMulti(info, [](const NamedParams&) { return std::make_unique<HoldEach>(1, 0); });
+
+    PortfolioSleeve sleeve;
+    sleeve.name = "p";
+    sleeve.strategy = "picker";
+    sleeve.datasets = {"up.txt", "late.txt"};
+    sleeve.cash = 1000;
+    PortfolioSpec spec;
+    spec.sleeves = {sleeve};
+
+    spec.sleeves[0].params = {{"rest", 1}};
+    EXPECT_NO_THROW(validatePortfolioSpec(registry_, dir(), spec));
+    spec.sleeves[0].params = {{"rest", 2}};
+    EXPECT_THROW(validatePortfolioSpec(registry_, dir(), spec), std::invalid_argument);
+}
+
+TEST_F(PortfolioJobTest, TheStrategyListSaysWhichParametersPickAnAsset)
+{
+    StrategyInfo info;
+    info.name = "picker";
+    info.params = {{"rest", 0, 0, 49, true, "which asset", true}, {"other", 1, 0, 9, true, "a number"}};
+    registry_.addMulti(info, [](const NamedParams&) { return std::make_unique<HoldEach>(1, 0); });
+
+    for (const auto& s : strategiesToJson(registry_))
+        if (s.at("name") == "picker")
+        {
+            EXPECT_TRUE(s.at("params")[0].at("asset").get<bool>());
+            EXPECT_FALSE(s.at("params")[1].at("asset").get<bool>());
+            return;
+        }
+    FAIL() << "picker is not listed";
 }

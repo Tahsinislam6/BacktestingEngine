@@ -26,12 +26,17 @@ void StrategyRegistry::check(const StrategyInfo& info, bool hasBuilder) const
             throw std::invalid_argument("parameter " + p.name + " has min above max");
         if (p.defaultValue < p.min || p.defaultValue > p.max)
             throw std::invalid_argument("parameter " + p.name + " has a default outside min..max");
+        if (p.asset && (!p.integer || p.min < 0))
+            throw std::invalid_argument("parameter " + p.name + " picks an asset, so it must be a whole number, 0 or more");
     }
 }
 
 void StrategyRegistry::add(StrategyInfo info, StrategyBuilder builder)
 {
     check(info, static_cast<bool>(builder));
+    for (const ParamSpec& p : info.params)
+        if (p.asset)
+            throw std::invalid_argument("strategy " + info.name + " trades one asset, so no parameter can pick one");
     info.multiAsset = false;
     infos_.push_back(std::move(info));
     builders_.push_back(std::move(builder));

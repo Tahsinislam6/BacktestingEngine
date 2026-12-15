@@ -1,10 +1,12 @@
 <script>
+  import CostField from './CostField.svelte';
+  import { costError } from '../lib/params.js';
   import LayoutSelect from './LayoutSelect.svelte';
   import { defaultParams } from '../lib/params.js';
-  import { newSleeve, sleeveErrors, portfolioError, totalCash, buildPortfolioRequest, MAX_SLEEVES } from '../lib/portfolio.js';
+  import { newSleeve, sleeveErrors, portfolioError, totalCash, buildPortfolioRequest, MAX_SLEEVES, setDatasets, matchingDatasets } from '../lib/portfolio.js';
   import { num } from '../lib/format.js';
 
-  let { strategies, datasets, layouts = [], onsubmit } = $props();
+  let { strategies, datasets, layouts = [], costPct = $bindable('0'), onsubmit } = $props();
 
   let sleeves = $state([]);
   let commonPeriodOnly = $state(false);
@@ -21,12 +23,9 @@
 
   const specOf = (sleeve) => strategies.find((s) => s.name === sleeve.strategy);
 
-  // Ticks or unticks one dataset of a multi-asset sleeve, keeping the order of the dataset list.
-  function toggle(sleeve, name, on) {
-    const chosen = new Set(sleeve.datasets);
-    if (on) chosen.add(name);
-    else chosen.delete(name);
-    sleeve.datasets = datasets.filter((d) => chosen.has(d));
+  // Ticks or unticks datasets of a multi-asset sleeve, keeping the order of the dataset list.
+  function toggle(sleeve, names, on) {
+    Object.assign(sleeve, setDatasets(sleeve, names, on, datasets, specOf(sleeve)));
   }
 
   function add() {
@@ -47,7 +46,7 @@
     ),
   );
   const overall = $derived(portfolioError(sleeves, periodsPerYear));
-  const valid = $derived(!overall && errors.every((e) => e === null));
+  const valid = $derived(!overall && !costError(costPct) && errors.every((e) => e === null));
   const cash = $derived(totalCash(sleeves));
 
   async function run(event) {
@@ -56,7 +55,7 @@
     busy = true;
     error = '';
     try {
-      await onsubmit(buildPortfolioRequest({ sleeves, commonPeriodOnly, periodsPerYear, strategies }));
+      await onsubmit(buildPortfolioRequest({ sleeves, commonPeriodOnly, periodsPerYear, strategies, costPct }));
     } catch (e) {
       error = e.message;
     } finally {
@@ -81,9 +80,15 @@
         <div class="field">
           {#if specOf(sleeve)?.multiAsset}
             <span class="label" id={'p-ds-' + i}>Datasets <span class="muted">({sleeve.datasets.length} chosen)</span></span>
+            {@const shown = matchingDatasets(datasets, sleeve.filter ?? '')}
+            <div class="filter">
+              <input aria-label="Filter the datasets" placeholder="Filter, e.g. AAPL" bind:value={sleeve.filter} />
+              <button type="button" onclick={() => toggle(sleeve, shown, true)} disabled={shown.length === 0}>Tick {shown.length === datasets.length ? 'all' : `${shown.length} shown`}</button>
+              <button type="button" onclick={() => toggle(sleeve, shown, false)} disabled={shown.length === 0}>Untick</button>
+            </div>
             <div class="datasets" role="group" aria-labelledby={'p-ds-' + i}>
-              {#each datasets as name}
-                <label class="check"><input type="checkbox" checked={sleeve.datasets.includes(name)} onchange={(e) => toggle(sleeve, name, e.currentTarget.checked)} /> {name}</label>
+              {#each shown as name (name)}
+                <label class="check"><input type="checkbox" checked={sleeve.datasets.includes(name)} onchange={(e) => toggle(sleeve, [name], e.currentTarget.checked)} /> {name}</label>
               {/each}
             </div>
             {#if errors[i]?.datasets}<p class="hint bad">{errors[i].datasets}</p>{/if}
@@ -111,7 +116,13 @@
         {#each specOf(sleeve)?.params ?? [] as p (p.name)}
           <div class="field">
             <label for={'p-' + i + '-' + p.name} title={p.description}>{p.name}</label>
-            <input id={'p-' + i + '-' + p.name} class="mono" inputmode="decimal" bind:value={sleeve.params[p.name]} aria-invalid={errors[i]?.params?.[p.name] ? 'true' : 'false'} />
+            {#if p.asset}
+              <select id={'p-' + i + '-' + p.name} bind:value={sleeve.params[p.name]} aria-invalid={errors[i]?.params?.[p.name] ? 'true' : 'false'}>
+                {#each sleeve.datasets as name, k (name)}<option value={String(k)}>{name}</option>{/each}
+              </select>
+            {:else}
+              <input id={'p-' + i + '-' + p.name} class="mono" inputmode="decimal" bind:value={sleeve.params[p.name]} aria-invalid={errors[i]?.params?.[p.name] ? 'true' : 'false'} />
+            {/if}
             {#if errors[i]?.params?.[p.name]}<p class="hint bad">{errors[i].params[p.name]}</p>{/if}
           </div>
         {/each}
@@ -131,6 +142,7 @@
       </div>
       <p class="hint">260 for daily FX, 365 for crypto.</p>
     </div>
+    <CostField id="p-cost" bind:value={costPct} />
   </div>
 
   <div class="size">
@@ -152,6 +164,8 @@
   .name { font-weight: 600; }
   .x { padding: 4px 10px; color: var(--muted); }
   .x:hover:not(:disabled) { color: var(--bad); border-color: var(--bad); }
+  .filter { display: flex; gap: 6px; }
+  .filter input { flex: 1; min-width: 0; }
   .check { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--text); font-size: 13px; cursor: pointer; }
   .check input { width: auto; }
   .datasets { display: flex; flex-direction: column; gap: 4px; max-height: 160px; overflow-y: auto; padding: 8px; border: 1px solid var(--border); border-radius: var(--radius-small); }

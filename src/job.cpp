@@ -7,6 +7,7 @@
 #include <fstream>
 #include <stdexcept>
 
+#include "cost.hpp"
 #include "layouts.hpp"
 #include "loader.hpp"
 
@@ -59,6 +60,7 @@ void validateSpec(const StrategyRegistry& registry, const std::string& dataDir, 
         throw std::invalid_argument("cash must be above 0");
     if (!std::isfinite(spec.periodsPerYear) || spec.periodsPerYear <= 0.0)
         throw std::invalid_argument("periodsPerYear must be above 0");
+    checkCostPct(spec.costPct);
     registry.resolveParams(spec.strategy, spec.params);
     if (registry.isMultiAsset(spec.strategy))
         throw std::invalid_argument("strategy " + spec.strategy + " trades several datasets together: use a portfolio");
@@ -79,7 +81,7 @@ RunOutput runJob(const StrategyRegistry& registry, const std::string& dataDir, c
         throw std::runtime_error("dataset has no bars: " + spec.dataset);
 
     std::unique_ptr<Strategy> strategy = registry.create(spec.strategy, out.spec.params);
-    out.result = runBacktest(series, *strategy, spec.cash);
+    out.result = runBacktest(series, *strategy, spec.cash, spec.costPct);
     out.metrics = computeMetrics(out.result, spec.cash, spec.periodsPerYear);
     for (const Bar& bar : series.bars)
         out.timestamps.push_back(bar.timestamp);

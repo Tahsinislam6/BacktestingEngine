@@ -45,6 +45,7 @@ struct SweepSpec
     double periodsPerYear{260.0};   // bars per year, for CAGR / Sharpe / Sortino / MAR
     std::string note;               // what is expected and what counts as a pass; must not be blank
     std::string layout{"auto"};     // how the dataset file is read: a name from listLayouts (layouts.hpp)
+    double costPct{0.0};            // trading cost of every fill, percent of the price (see cost.hpp); 0 up to 100
 };
 
 struct SweepOutput

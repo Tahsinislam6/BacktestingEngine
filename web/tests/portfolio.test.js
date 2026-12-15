@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  newSleeve, sleeveErrors, portfolioError, totalCash, buildPortfolioRequest, summaryRows, stackedSeries, MAX_SLEEVES,
+  newSleeve, sleeveErrors, portfolioError, totalCash, buildPortfolioRequest, summaryRows, stackedSeries, toggleDataset, setDatasets, matchingDatasets, MAX_SLEEVES, MAX_DATASETS,
   datasetsOf, assetName, hasMultiAsset,
 } from '../src/lib/portfolio.js';
 
@@ -98,6 +98,7 @@ describe('buildPortfolioRequest', () => {
       periodsPerYear: '365',
     });
     expect(body).toEqual({
+      costPct: 0,
       sleeves: [
         { name: 'BTC', dataset: 'btc.v.txt', strategy: 'inertia_breakout', params: { lookback: 35, allowance: 5 }, cash: 3000, layout: 'auto' },
         { name: 'ETH', dataset: 'eth.v.txt', strategy: 'buy_and_hold', params: { fraction: 1 }, cash: 5000, layout: 'stooq' },
@@ -211,5 +212,107 @@ describe('assetName and hasMultiAsset', () => {
   it('knows whether any sleeve trades several datasets', () => {
     expect(hasMultiAsset(r.spec)).toBe(true);
     expect(hasMultiAsset({ sleeves: [{ dataset: 'a' }, { dataset: 'b', datasets: [] }] })).toBe(false);
+  });
+});
+
+describe('a parameter that picks one of the sleeve\'s datasets', () => {
+  const picker = {
+    name: 'picker', multiAsset: true,
+    params: [
+      { name: 'rest', default: 0, min: 0, max: 49, integer: true, asset: true },
+      { name: 'size', default: 1, min: 0, max: 9, integer: true, asset: false },
+    ],
+  };
+  const all = ['a.csv', 'b.csv', 'c.csv', 'd.csv'];
+  const sleeve = (datasets, rest) => ({ datasets, params: { rest, size: '3' } });
+
+  it('keeps pointing at the same dataset when another is ticked before it', () => {
+    const next = toggleDataset(sleeve(['b.csv', 'c.csv'], '1'), 'a.csv', true, all, picker);
+    expect(next.datasets).toEqual(['a.csv', 'b.csv', 'c.csv']);
+    expect(next.params).toEqual({ rest: '2', size: '3' });
+  });
+
+  it('keeps pointing at the same dataset when an earlier one is unticked', () => {
+    const next = toggleDataset(sleeve(['a.csv', 'b.csv', 'c.csv'], '2'), 'a.csv', false, all, picker);
+    expect(next.datasets).toEqual(['b.csv', 'c.csv']);
+    expect(next.params.rest).toBe('1');
+  });
+
+  it('falls back to the first dataset when its own is unticked', () => {
+    const next = toggleDataset(sleeve(['a.csv', 'b.csv', 'c.csv'], '2'), 'c.csv', false, all, picker);
+    expect(next.params.rest).toBe('0');
+  });
+
+  it('leaves a strategy without such a parameter alone', () => {
+    const next = toggleDataset(sleeve(['b.csv'], '0'), 'a.csv', true, all, { params: [{ name: 'size' }] });
+    expect(next.datasets).toEqual(['a.csv', 'b.csv']);
+    expect(next.params).toEqual({ rest: '0', size: '3' });
+  });
+
+  it('is an error when it points past the chosen datasets', () => {
+    const base = { name: 'p', strategy: 'picker', cash: '1', datasets: ['a.csv', 'b.csv'] };
+    expect(sleeveErrors({ ...base, params: { rest: '1', size: '1' } }, [picker], [])).toBeNull();
+    expect(sleeveErrors({ ...base, params: { rest: '2', size: '1' } }, [picker], []).params.rest).toBeTruthy();
+  });
+});
+
+describe('ticking many datasets at once', () => {
+  const picker = {
+    name: 'picker', multiAsset: true,
+    params: [{ name: 'rest', default: 0, min: 0, max: 999, integer: true, asset: true }, { name: 'size', default: 1, min: 0, max: 9, integer: true }],
+  };
+  const all = ['a.csv', 'b.csv', 'c.csv', 'd.csv'];
+  const sleeve = (datasets, rest) => ({ datasets, params: { rest, size: '3' } });
+
+  it('adds several datasets in the order of the full list', () => {
+    const next = setDatasets(sleeve(['b.csv'], '0'), ['d.csv', 'a.csv'], true, all, picker);
+    expect(next.datasets).toEqual(['a.csv', 'b.csv', 'd.csv']);
+  });
+
+  it('removes several datasets', () => {
+    const next = setDatasets(sleeve(['a.csv', 'b.csv', 'c.csv', 'd.csv'], '3'), ['a.csv', 'b.csv'], false, all, picker);
+    expect(next.datasets).toEqual(['c.csv', 'd.csv']);
+  });
+
+  it('keeps an asset parameter on the same dataset', () => {
+    expect(setDatasets(sleeve(['b.csv'], '0'), ['a.csv'], true, all, picker).params.rest).toBe('1');
+    expect(setDatasets(sleeve(['a.csv', 'b.csv', 'c.csv'], '2'), ['a.csv', 'b.csv'], false, all, picker).params.rest).toBe('0');
+    expect(setDatasets(sleeve(['a.csv', 'c.csv'], '1'), ['c.csv'], false, all, picker).params.rest).toBe('0');
+  });
+
+  it('ticks and unticks a thousand', () => {
+    const many = Array.from({ length: 1000 }, (_, i) => `s${i}.csv`);
+    const next = setDatasets(sleeve([], '0'), many, true, many, picker);
+    expect(next.datasets).toHaveLength(1000);
+    expect(setDatasets(next && sleeve(next.datasets, '0'), many, false, many, picker).datasets).toEqual([]);
+  });
+
+  it('is what toggleDataset does for one', () => {
+    expect(toggleDataset(sleeve(['b.csv'], '0'), 'a.csv', true, all, picker)).toEqual(setDatasets(sleeve(['b.csv'], '0'), ['a.csv'], true, all, picker));
+  });
+});
+
+describe('matchingDatasets', () => {
+  const all = ['AAPL.csv', 'msft.csv', 'GOOG.csv', 'AMZN.csv'];
+  it('keeps the names that contain the text, ignoring case', () => {
+    expect(matchingDatasets(all, 'a')).toEqual(['AAPL.csv', 'AMZN.csv']);
+    expect(matchingDatasets(all, 'MSFT')).toEqual(['msft.csv']);
+  });
+  it('keeps everything for blank text', () => {
+    expect(matchingDatasets(all, '')).toEqual(all);
+    expect(matchingDatasets(all, '  ')).toEqual(all);
+  });
+  it('can match nothing', () => {
+    expect(matchingDatasets(all, 'zzz')).toEqual([]);
+  });
+});
+
+describe('at most 1000 datasets in a sleeve', () => {
+  const basket2 = { name: 'basket', multiAsset: true, params: [] };
+  const base = { name: 'p', strategy: 'basket', cash: '1', params: {} };
+  it('allows 1000 and refuses 1001', () => {
+    expect(MAX_DATASETS).toBe(1000);
+    expect(sleeveErrors({ ...base, datasets: new Array(1000).fill('a') }, [basket2], [])).toBeNull();
+    expect(sleeveErrors({ ...base, datasets: new Array(1001).fill('a') }, [basket2], []).datasets).toMatch(/1000/);
   });
 });

@@ -7,6 +7,8 @@ engine as a library.
 Build: `cmake -S . -B build && cmake --build build`. Tests: `./build/engine_tests`.
 It is used through a local web app: a C++ server (`./build/server`, see below) and the page in `web/`. A private project
 adds its strategies with `registry.add(info, builder)` (one asset) or `registry.addMulti(info, builder)` (a `MultiStrategy` that ranks and weights several assets together) and calls `runServer`, so no strategy has to live here.
+A multi-asset strategy's parameter marked `asset` picks one of the sleeve's datasets (its position, from 0); the form shows
+it as a list of the ticked datasets.
 
 ## The local server
 `./build/server <data folder> <runs folder> [--web <folder>] [--port <n>]` serves the API on `127.0.0.1` (this computer
@@ -37,7 +39,9 @@ the parameters (the form is built from `/api/strategies`, with each parameter's 
 the metrics, the equity curve with its drawdown, the trades and the history of every run. The **Density sweep** tab runs a
 sweep (see below): you choose two axes and every setting of the test, must write your pass rule in a required note first,
 and get the real densities against the shuffled copies, a heatmap of the grid and a histogram of the copies. The header
-keeps a count of the ideas tried. The **Portfolio** tab runs several sleeves side by side (add a sleeve per
+keeps a count of the ideas tried. Every
+form has one **Cost per trade (%)** field for commission, slippage and spread together: each buy pays that much more and
+each sell receives that much less (`costPct` in a run, sweep or portfolio request; default 0). The **Portfolio** tab runs several sleeves side by side (add a sleeve per
 dataset, each with its own strategy, settings and cash) and shows each sleeve and the whole portfolio in a table, the
 sleeves' equity stacked with the portfolio's drawdown, and the trades by sleeve. Node is only needed to build it.
 

@@ -35,6 +35,7 @@ struct RunSpec
     double cash{10000.0};           // starting cash, must be above 0
     double periodsPerYear{260.0};   // bars per year, for CAGR / Sharpe / Sortino; must be above 0 (260 for daily FX, 365 for crypto)
     std::string layout{"auto"};     // how the dataset file is read: a name from listLayouts (layouts.hpp)
+    double costPct{0.0};            // trading cost of every fill, percent of the price (see cost.hpp); 0 up to 100
 };
 
 struct RunOutput

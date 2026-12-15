@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cmath>
 
+#include "cost.hpp"
+
 namespace
 {
     // This asset's bar in the snapshot, or nullptr if the asset doesn't exist or has no bar today.
@@ -23,13 +25,14 @@ namespace
     }
 
     // The price an exit gets: a long is sold (bid, lower), a short is bought back (ask, higher).
-    double exitFill(Direction d, double price, double half)
+    double exitFill(Direction d, double price, double half, double costPct)
     {
-        return d == Direction::Long ? price - half : price + half;
+        const bool buying = d == Direction::Short;
+        return priceWithCost(buying ? price + half : price - half, buying, costPct);
     }
 
     // Same rules as the single-asset backtester.
-    void checkStops(Portfolio& portfolio, const Trade& t, const Bar& bar, double half)
+    void checkStops(Portfolio& portfolio, const Trade& t, const Bar& bar, double half, double costPct)
     {
         const bool isLong = t.direction == Direction::Long;
         const bool stopHit = t.stopLoss && (isLong ? bar.low <= *t.stopLoss : bar.high >= *t.stopLoss);
@@ -39,17 +42,18 @@ namespace
         {
             // get worse price between bar open or stop loss
             double price = isLong ? std::min(*t.stopLoss, bar.open) : std::max(*t.stopLoss, bar.open);
-            portfolio.close(t.id, exitFill(t.direction, price, half), bar.timestamp, t.stopReason);
+            portfolio.close(t.id, exitFill(t.direction, price, half, costPct), bar.timestamp, t.stopReason);
         }
         else if (targetHit)
         {
             // get better price between bar open or take profit
             double price = isLong ? std::max(*t.takeProfit, bar.open) : std::min(*t.takeProfit, bar.open);
-            portfolio.close(t.id, exitFill(t.direction, price, half), bar.timestamp, ExitReason::TakeProfit);
+            portfolio.close(t.id, exitFill(t.direction, price, half, costPct), bar.timestamp, ExitReason::TakeProfit);
         }
     }
 
-    void fill(Portfolio& portfolio, const Order& order, const Snapshot& snapshot, const std::vector<double>& spreads)
+    void fill(Portfolio& portfolio, const Order& order, const Snapshot& snapshot, const std::vector<double>& spreads,
+              double costPct)
     {
         if (order.type == OrderType::Open)
         {
@@ -59,7 +63,8 @@ namespace
 
             // a long buys (pays more), a short sells (receives less)
             const double half = halfSpread(spreads, order.asset);
-            const double price = order.direction == Direction::Long ? bar->close + half : bar->close - half;
+            const bool buying = order.direction == Direction::Long;
+            const double price = priceWithCost(buying ? bar->close + half : bar->close - half, buying, costPct);
             portfolio.open(order.direction, order.quantity, price, bar->timestamp,
                            order.stopLoss, order.takeProfit, order.asset);
         }
@@ -81,7 +86,7 @@ namespace
             if (!bar)
                 return;   // that asset has no bar today: the trade stays open
 
-            const double price = exitFill(it->direction, bar->close, halfSpread(spreads, it->asset));
+            const double price = exitFill(it->direction, bar->close, halfSpread(spreads, it->asset), costPct);
             if (order.quantity > 0.0)
                 portfolio.closePart(order.tradeId, order.quantity, price, bar->timestamp, order.reason);
             else
@@ -91,7 +96,7 @@ namespace
 }
 
 BacktestResult runMultiBacktest(const AlignedData& data, MultiStrategy& strategy, double startingCash,
-                                const std::vector<double>& spreads, const SwapSchedule& swap)
+                                const std::vector<double>& spreads, const SwapSchedule& swap, double costPct)
 {
     strategy.setSymbols(data.symbols);
 
@@ -138,12 +143,12 @@ BacktestResult runMultiBacktest(const AlignedData& data, MultiStrategy& strategy
         for (const Trade& t : open)
         {
             if (const Bar* bar = barOf(snapshot, t.asset))
-                checkStops(portfolio, t, *bar, halfSpread(spreads, t.asset));
+                checkStops(portfolio, t, *bar, halfSpread(spreads, t.asset), costPct);
         }
 
         // 3. Strategy decides, then its orders are filled in the order it returned them.
         for (const Order& order : strategy.onSnapshot(snapshot, portfolio))
-            fill(portfolio, order, snapshot, spreads);
+            fill(portfolio, order, snapshot, spreads, costPct);
 
         // 4. Record equity using the marks.
         result.equityCurve.push_back(portfolio.equity());
